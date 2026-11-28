@@ -242,7 +242,7 @@ public final class ShoreSkin {
             final boolean was = HydrologyManager.isGeneratingRivers();
             HydrologyManager.setGeneratingRivers(true);
             try {
-                land = biomeSource.getNoiseBiome(qx, qy, qz, sampler);
+                land = com.AdamNew.dynamicwaters.terrain.PointMemo.biome(biomeSource, qx, qy, qz, sampler);
             } finally {
                 HydrologyManager.setGeneratingRivers(was);
             }

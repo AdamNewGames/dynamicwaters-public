@@ -95,6 +95,8 @@ public class ModernBetaChunkGeneratorMixin {
                         }
                     }
 
+                    HydrologyManager.carveUnder(chunk, startX + x, startZ + z, carving, null, chunk.getMinBuildHeight());
+
                     if (targetY > originalY + 4 && !carving.isWatershed) {
                         continue;
                     } else if (targetY > originalY && !carving.isWatershed) {

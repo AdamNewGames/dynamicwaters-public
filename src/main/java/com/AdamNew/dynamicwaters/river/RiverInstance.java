@@ -28,6 +28,8 @@ public final class RiverInstance
     private static final double MIN_BRANCH_ANGLE = 0.25f;
     private static final int MIN_BRANCH_DISTANCE = 2;
     private static final int MIN_RIVER_EDGE_COUNT = 6;
+    /** See Builder.backOnBranch: in feathers. */
+    private static final double BRANCH_SELF_REACH = 2.0;
 
     /**
      * @return The shortest square distance between a point {@code vertex} and the line segment {@code edge}
@@ -102,7 +104,10 @@ public final class RiverInstance
         private final List<Edge> edges;
         private final Vertex root;
         private final List<Edge> branch;
+        /** How far along the branch being built, from where it leaves, each of its edges' upper ends lies. */
+        private final List<Double> branchUp;
         private final int depth;
+        private final double feather;
         private final double featherSq;
 
         public Builder(RandomSource random, double drainX, double drainY, double angle, double length, int depth, double feather)
@@ -113,7 +118,9 @@ public final class RiverInstance
             this.edges = new ArrayList<>();
             this.root = new Vertex(drainX, drainY, angle, length, 0);
             this.branch = new ArrayList<>();
+            this.branchUp = new ArrayList<>();
             this.depth = depth;
+            this.feather = feather;
             this.featherSq = feather * feather;
         }
 
@@ -169,12 +176,15 @@ public final class RiverInstance
 
             // Generate a branch from this drain -> branchNext
             branch.clear();
+            branchUp.clear();
             Edge first = new Edge(branchNext, prev);
             if (context.intersectAny(first))
             {
                 return false; // First element of the branch is invalid.
             }
             branch.add(first);
+            double up = Math.hypot(branchNext.x - prev.x, branchNext.y - prev.y);
+            branchUp.add(up);
 
             prev = branchNext;
             for (int i = 0; i < depth - prev.distance + random.nextInt(1 + (int) (depth * 0.3f)); i++)
@@ -183,12 +193,14 @@ public final class RiverInstance
                 Vertex next = computeNext(prev, prev.length, prevDist);
 
                 Edge nextEdge = new Edge(next, prev);
-                if (context.intersectAny(nextEdge))
+                if (context.intersectAny(nextEdge) || backOnBranch(nextEdge, up))
                 {
                     break;
                 }
 
                 branch.add(nextEdge);
+                up += Math.hypot(next.x - prev.x, next.y - prev.y);
+                branchUp.add(up);
                 prev = next;
                 prevDist = next.distance;
 
@@ -199,6 +211,31 @@ public final class RiverInstance
             }
 
             edges.addAll(branch); // Commit
+            return false;
+        }
+
+        /**
+         * Whether a new edge of the branch being built, its lower end {@code up} along the branch, comes back onto the
+         * branch itself further back than BRANCH_SELF_REACH feathers along it: within the feather of an edge there, or
+         * across it. The branch is not among this builder's edges until it is done, so intersectAny never saw it - and
+         * as its steps grew shorter a long branch wound round a loop of a kilometre and more and came back within a few
+         * blocks of its own course. Nearer back along it the branch is left to wind: its steps soon grow shorter than
+         * half the feather.
+         */
+        private boolean backOnBranch(Edge edge, double up)
+        {
+            for (int i = 0; i < branch.size(); i++)
+            {
+                if (up - branchUp.get(i) < BRANCH_SELF_REACH * feather)
+                {
+                    return false;
+                }
+                final Edge e = branch.get(i);
+                if (distance(e, edge.source) < featherSq || intersect(e.source, e.drain, edge.source, edge.drain))
+                {
+                    return true;
+                }
+            }
             return false;
         }
 

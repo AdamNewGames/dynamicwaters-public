@@ -94,7 +94,9 @@ public final class RiverBeach {
     private static final double[] BUSH = {0.10, 0.0, 0.14, 0.08, 0.04, 0.0, 0.0, 0.0};
 
     private static final double BUSH_OPEN = 0.05;
-    private static final double[] PLANTS = {0.62, 0.66, 0.62, 0.43, 0.43, 0.06, 0.06, 0.0};
+    private static final double[] PLANTS = {0.66, 0.70, 0.66, 0.46, 0.46, 0.06, 0.06, 0.0};
+
+    private static final double SHORT_TO_TALL = 0.75;
     private static final double[] DRIPLEAF = {0.18, 0.15, 0.3, 0.03, 0.05, 0.0, 0.0, 0.0};
 
     private static final double[] SUGAR_CANE = {0.0, 0.1, 0.08, 0.0, 0.04, 0.1, 0.0, 0.0};
@@ -171,8 +173,8 @@ public final class RiverBeach {
         final double in = RAGGED_IN * strength, out = RAGGED_OUT * strength;
         if (strength <= 0.0 || edge < -in - FOOT_RUN || edge > out) return;
         if (random != null) {
-            final Climate.TargetPoint p = random.sampler().sample(QuartPos.fromBlock(Mth.floor(x)), QuartPos.fromBlock(water),
-                    QuartPos.fromBlock(Mth.floor(z)));
+            final Climate.TargetPoint p = com.AdamNew.dynamicwaters.terrain.PointMemo.climate(random,
+                    QuartPos.fromBlock(Mth.floor(x)), QuartPos.fromBlock(water), QuartPos.fromBlock(Mth.floor(z)));
             final float temperature = Climate.unquantizeCoord(p.temperature()), humidity = Climate.unquantizeCoord(p.humidity());
             if (temperature < COLDEST || temperature > HOTTEST || humidity < DRIEST) return;
         }
@@ -217,8 +219,9 @@ public final class RiverBeach {
             if (c == null || c.isLake || c.oxbow) continue;
             final int lx = i & 15, lz = i >> 4, x = startX + lx, z = startZ + lz, y = c.targetY, w = c.waterLevel;
             final BitSet bits = protectedMap[i];
-            if (c.isMountainRiver) {
-                if (c.beach == 0) mountain(chunk, c, bits, minH, i, x, z, at, biomeSource, sampler, landBiomes, plants);
+
+            if (c.isMountainRiver && (c.beach == 0 || c.mountainEdge < c.waterEdge)) {
+                mountain(chunk, c, bits, minH, i, x, z, at, biomeSource, sampler, landBiomes, plants);
                 continue;
             }
             if (c.gravelBar && c.riverSplit) {
@@ -344,7 +347,7 @@ public final class RiverBeach {
             if (!plants || guarded(bits, w + 1, minH) || !chunk.getBlockState(at.set(x, w + 1, z)).isAir()) return;
 
             final double p = Patches.hash01(x, SALT + 22, z) / Math.max(1.0E-3, Config.RIVERBANK_PLANT_DENSITY.get());
-            if (p < 0.38) plant(chunk, at, x, w, z, Blocks.TALL_GRASS);
+            if (p < 0.47) plant(chunk, at, x, w, z, Blocks.TALL_GRASS);
             else if (p < 0.57) chunk.setBlockState(at.set(x, w + 1, z), SHORT_GRASS, false);
             else if (p < 0.6) plant(chunk, at, x, w, z, Blocks.FERN);
             else if (p < 0.66 && wet) dripleaf(chunk, bits, minH, at, x, w + 1, z, false);
@@ -436,6 +439,9 @@ public final class RiverBeach {
         final BankRules.Plants mix = BankRules.plants(Config.RIVERBANK_PLANT_MIXES.get(), biome, land);
         if (mix == null) return;
         BlockState s = mix.pick(Patches.hash01(x, SALT + 11, z));
+        if (s.is(SHORT_GRASS.getBlock()) && Patches.hash01(x, SALT + 27, z) < SHORT_TO_TALL) {
+            s = Blocks.TALL_GRASS.defaultBlockState();
+        }
 
         if (Config.RIVERBANK_OWN_PLANTS.get()) {
             final BiomePlants.Own own = BiomePlants.of(biome);

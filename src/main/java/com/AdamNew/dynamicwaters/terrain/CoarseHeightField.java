@@ -276,7 +276,7 @@ public final class CoarseHeightField {
         if (cur == null || cur.router() != router) {
             DensityFunction mapped;
             try {
-                mapped = columnCached(router.initialDensityWithoutJaggedness());
+                mapped = rebuild(router.initialDensityWithoutJaggedness(), false, 0, 0, new int[3]);
             } catch (RuntimeException unmappable) {
                 mapped = router.initialDensityWithoutJaggedness();
             }
@@ -286,24 +286,31 @@ public final class CoarseHeightField {
         return cur.density();
     }
 
-    private static DensityFunction columnCached(DensityFunction df) {
-        return df.mapAll(new DensityFunction.Visitor() {
-            @Override
-            public DensityFunction apply(DensityFunction f) {
-                if (f instanceof DensityFunctions.MarkerOrMarked marker) {
-                    final Enum<?> e = marker.type();
-                    switch (e.name()) {
-                        case "FlatCache":
-                            return new FlatCached(marker.wrapped());
-                        case "Cache2D":
-                            return new ColumnCached(marker.wrapped());
-                        default:
-                            break;
-                    }
+    private static DensityFunction rebuild(DensityFunction df, boolean interpolate, int cellWidth, int cellHeight,
+            int[] rebuilt) {
+        final java.util.Map<DensityFunction, DensityFunction> one = new java.util.HashMap<>();
+        return df.mapAll(f -> one.computeIfAbsent(f, g -> {
+            if (g instanceof DensityFunctions.HolderHolder holder) return holder.function().value();
+            if (g instanceof DensityFunctions.MarkerOrMarked marker) {
+                final Enum<?> type = marker.type();
+                switch (type.name()) {
+                    case "Interpolated":
+                        if (!interpolate) break;
+                        rebuilt[0]++;
+                        return new CellInterpolated(marker.wrapped(), cellWidth, cellHeight);
+                    case "FlatCache":
+                        rebuilt[1]++;
+                        return new FlatCached(marker.wrapped());
+                    case "Cache2D":
+                        rebuilt[2]++;
+                        return new ColumnCached(marker.wrapped());
+                    default:
+                        break;
                 }
-                return f;
+                return new PointMemo.Remembered(marker.wrapped());
             }
-        });
+            return g;
+        }));
     }
 
     static DensityFunction interpolatedFinalDensity(NoiseRouter router, int cellWidth, int cellHeight) {
@@ -312,7 +319,7 @@ public final class CoarseHeightField {
             final int[] rebuilt = new int[3];
             DensityFunction mapped;
             try {
-                mapped = interpolate(router.finalDensity(), cellWidth, cellHeight, rebuilt);
+                mapped = rebuild(router.finalDensity(), true, cellWidth, cellHeight, rebuilt);
             } catch (RuntimeException unmappable) {
                 mapped = router.finalDensity();
             }
@@ -337,31 +344,6 @@ public final class CoarseHeightField {
                     "[Dynamic Waters] Height sampler: no interpolated/flat_cache markers in the terrain ({}) - mountain river heights may be off.",
                     router.finalDensity().getClass().getName());
         }
-    }
-
-    private static DensityFunction interpolate(DensityFunction finalDensity, int cellWidth, int cellHeight, int[] rebuilt) {
-        return finalDensity.mapAll(new DensityFunction.Visitor() {
-            @Override
-            public DensityFunction apply(DensityFunction df) {
-                if (df instanceof DensityFunctions.MarkerOrMarked marker) {
-                    final Enum<?> e = marker.type();
-                    switch (e.name()) {
-                        case "Interpolated":
-                            rebuilt[0]++;
-                            return new CellInterpolated(marker.wrapped(), cellWidth, cellHeight);
-                        case "FlatCache":
-                            rebuilt[1]++;
-                            return new FlatCached(marker.wrapped());
-                        case "Cache2D":
-                            rebuilt[2]++;
-                            return new ColumnCached(marker.wrapped());
-                        default:
-                            break;
-                    }
-                }
-                return df;
-            }
-        });
     }
 
     private static final class ColumnCached implements DensityFunction {

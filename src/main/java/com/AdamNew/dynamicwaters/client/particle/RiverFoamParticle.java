@@ -220,10 +220,13 @@ public class RiverFoamParticle extends TextureSheetParticle {
 
     private void intoSpray(RiverMistParticle.Style style) {
         this.dissolving = DISSOLVE_TICKS;
-        if (!com.AdamNew.dynamicwaters.Config.ENABLE_RIVER_MIST.get()) {
+        final boolean lip = style == RiverMistParticle.Style.LIP;
+
+        if (!com.AdamNew.dynamicwaters.Config.ENABLE_RIVER_MIST.get()
+                || !lip && !com.AdamNew.dynamicwaters.Config.RIVER_BANK_SPRAY.get()
+                || this.random.nextDouble() >= com.AdamNew.dynamicwaters.client.RiverFoam.mistShare()) {
             return;
         }
-        final boolean lip = style == RiverMistParticle.Style.LIP;
         RiverMistParticle.spawn(this.level, this.x, this.y + 0.05D, this.z,
                 this.xd * (lip ? 1.4D : 0.2D), lip ? -0.02D : 0.02D, this.zd * (lip ? 1.4D : 0.2D),
                 0.8F + this.startSize * 2.0F, style);

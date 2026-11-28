@@ -30,6 +30,8 @@ public final class RiverShaper {
     private static final int GRID_CELL = 32;
     private static final int CLEARANCE_CELLS = 5;
 
+    private static final double OWN_DETOUR = 2.0;
+
     static final int DELTA_MIN_WIDTH = 11;
     private static final float DELTA_CHANCE = 0.95f;
     private static final double DELTA_REACH = 9.0;
@@ -273,13 +275,20 @@ public final class RiverShaper {
         }
 
         final Map<Long, List<double[]>> grid = new HashMap<>();
-        for (RiverGraphEdge e : edges) {
-            final double sx = e.source().x(), sz = e.source().y(), dx = e.drain().x() - sx, dz = e.drain().y() - sz;
-            final int n = Math.max(1, (int) Math.ceil(Math.hypot(dx, dz) / GRID_SAMPLE));
-            final double id = chainOf.get(e).id;
-            for (int k = 0; k <= n; k++) {
-                final double x = sx + dx * k / n, z = sz + dz * k / n;
-                grid.computeIfAbsent(cell(x, z), q -> new ArrayList<>()).add(new double[] { x, z, id });
+        for (Chain c : chains) {
+            double up = 0.0;
+            for (int i = 0; i < c.edges.size(); i++) {
+                final RiverGraphEdge e = c.edges.get(i);
+                final double sx = e.drain().x(), sz = e.drain().y(), dx = e.source().x() - sx, dz = e.source().y() - sz;
+                final double length = Math.hypot(dx, dz);
+                final int n = Math.max(1, (int) Math.ceil(length / GRID_SAMPLE));
+                final int downWidth = i == 0 ? e.width : c.edges.get(i - 1).width;
+                for (int k = 0; k <= n; k++) {
+                    final double t = (double) k / n, x = sx + dx * t, z = sz + dz * t;
+                    grid.computeIfAbsent(cell(x, z), q -> new ArrayList<>()).add(new double[] { x, z, c.id, up + length * t,
+                            HydrologyManager.normalRiverWaterRadius(Mth.lerp(t, downWidth, e.width)) });
+                }
+                up += length;
             }
         }
 
@@ -385,11 +394,20 @@ public final class RiverShaper {
         }
         final double total = s[m - 1];
 
+        final double[] up = new double[m];
+        double edgesUp = 0.0;
+        for (int i = 0; i < nv - 1; i++) {
+            final RiverGraphEdge e = c.edges.get(i);
+            final double length = Math.hypot(e.source().x() - e.drain().x(), e.source().y() - e.drain().y());
+            final int span = Math.max(1, vertexAt[i + 1] - vertexAt[i]);
+            for (int k = vertexAt[i]; k <= vertexAt[i + 1]; k++) up[k] = edgesUp + length * (k - vertexAt[i]) / span;
+            edgesUp += length;
+        }
         final double[] room = new double[m];
         final int every = Math.max(1, (int) Math.round(GRID_SAMPLE / FINE));
         for (int k = 0; k < m; k += every) {
             final double[] p = pts.get(k);
-            final double clear = clearance(grid, p[0], p[1], c.id);
+            final double clear = clearance(grid, p[0], p[1], c.id, up[k], full[k]);
             final double bend = bendRadius(pts, k, (int) Math.round(10.0 / FINE));
             final double r = Math.min(CLEARANCE_SHARE * Math.max(0.0, clear - full[k] * 0.5 - 6.0), CURVATURE_SHARE * bend);
             for (int j = k; j < Math.min(m, k + every); j++) room[j] = r;
@@ -675,22 +693,22 @@ public final class RiverShaper {
         return (cx << 32) ^ (cz & 0xFFFFFFFFL);
     }
 
-    private static double clearance(Map<Long, List<double[]>> grid, double x, double z, int own) {
+    private static double clearance(Map<Long, List<double[]>> grid, double x, double z, int own, double up, double full) {
         final long cx = Math.floorDiv((long) Math.floor(x), GRID_CELL), cz = Math.floorDiv((long) Math.floor(z), GRID_CELL);
-        final double far = (CLEARANCE_CELLS + 1) * GRID_CELL;
-        double best = far * far;
+        double best = (CLEARANCE_CELLS + 1) * GRID_CELL;
         for (long i = cx - CLEARANCE_CELLS; i <= cx + CLEARANCE_CELLS; i++) {
             for (long j = cz - CLEARANCE_CELLS; j <= cz + CLEARANCE_CELLS; j++) {
                 final List<double[]> list = grid.get((i << 32) ^ (j & 0xFFFFFFFFL));
                 if (list == null) continue;
                 for (double[] p : list) {
-                    if ((int) p[2] == own) continue;
-                    final double dx = p[0] - x, dz = p[1] - z, d = dx * dx + dz * dz;
-                    if (d < best) best = d;
+                    final double d = Math.hypot(p[0] - x, p[1] - z);
+                    if (d - p[4] >= best) continue;
+                    if ((int) p[2] == own && Math.abs(p[3] - up) < OWN_DETOUR * d + full) continue;
+                    best = d - p[4];
                 }
             }
         }
-        return Math.sqrt(best);
+        return Math.max(0.0, best);
     }
 
     private static double bendRadius(List<double[]> pts, int k, int half) {

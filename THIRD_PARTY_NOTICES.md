@@ -69,7 +69,17 @@ SOFTWARE.
 The build setup comes from this template: `build-logic/`, `build.*.gradle.kts`, `settings.gradle.kts`,
 `stonecutter.gradle.kts` and `gradle/`, at the root of the repository.
 
-## Minecraft
+## Sounds
 
-`src/main/resources/assets/dynamicwaters/sounds/river_flow.ogg` is a sound from Minecraft (Mojang Studios). It is
-not covered by the Mozilla Public License.
+The sounds in `src/main/resources/assets/dynamicwaters/sounds/` are recordings by others, made mono, levelled and
+looped. They are not covered by the Mozilla Public License.
+
+From Pixabay, under the Pixabay Content License (https://pixabay.com/service/license-summary/):
+
+- `river1.ogg`, `river3.ogg`: "Big River" (392040) by SoundReality, two parts of it
+- `river2.ogg`: "Calm Zen River Flowing" (228223) by Alex_Jauk
+- `waterfall.ogg`: "Water Stream" (636804) by baranova_n
+- `small_fall.ogg`: "Water Stream" (636805) by baranova_n
+- `stream1.ogg`: "Flowng Stream Water" (624850) by debwong1951
+- `stream2.ogg`: "The sound of a stream, a spring stream, the sound of water" (109237) by sspsurvival
+- `stream3.ogg`: "Water Stream SFX" (525009) by SoundReality

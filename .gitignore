@@ -11,6 +11,10 @@ run-lab/
 **/run-lab/
 run-data/
 **/run-data/
+run-mp/
+**/run-mp/
+run-mpclient/
+**/run-mpclient/
 *.mca
 **/*.mca
 *.log

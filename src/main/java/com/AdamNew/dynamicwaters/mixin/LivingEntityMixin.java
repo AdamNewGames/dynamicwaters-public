@@ -21,7 +21,7 @@ public class LivingEntityMixin {
             HydrologyManager.labClientFlow(entity);
         }
 
-        if (entity.isInWater()) {
+        if (entity.isInWater() && entity.isPushedByFluid()) {
             Vec3 globalPos = com.AdamNew.dynamicwaters.SableCompat.getGlobalPos(entity);
             Vec3 flow = HydrologyManager.getRiverFlow(globalPos.x, (int)globalPos.y, globalPos.z, entity.level());
             if (!flow.equals(Vec3.ZERO)) {

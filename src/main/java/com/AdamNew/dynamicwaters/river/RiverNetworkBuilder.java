@@ -41,11 +41,9 @@
 
 package com.AdamNew.dynamicwaters.river;
 
-import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Queue;
 
 import com.AdamNew.dynamicwaters.client.LoadingProgressTracker;
 
@@ -85,6 +83,59 @@ public final class RiverNetworkBuilder {
      * data near the seam.
      */
     private static final int HALO_BLOCKS = 8 * SAMPLE_STEP;
+
+    /**
+     * How far the world's lowland rivers grow inland (Config.LOWLAND_RIVER_LENGTH), as it was made (WorldShape): their
+     * steps times its factor, over the region's ground and its halo past the edges - a river grows no further than the
+     * land the region samples, so a longer one needs more of it round the region, or it stopped at its edge.
+     */
+    private static volatile com.AdamNew.dynamicwaters.Config.LowlandRiverLength length =
+            com.AdamNew.dynamicwaters.Config.LowlandRiverLength.NORMAL;
+
+    public static com.AdamNew.dynamicwaters.Config.LowlandRiverLength length() {
+        return length;
+    }
+
+    /** Sets the world's length; true where it changed, and every region built must be built again. */
+    public static boolean setLength(com.AdamNew.dynamicwaters.Config.LowlandRiverLength value) {
+        if (value == length) return false;
+        length = value;
+        return true;
+    }
+
+    /** See length: a river's steps. */
+    public static int depth() {
+        return (int) Math.round(RIVER_DEPTH * length.factor);
+    }
+
+    /** See length: how far past a region's edges its land is sampled, in blocks - NORMAL's as it always was. */
+    public static int halo() {
+        return Math.max(HALO_BLOCKS, length.halo);
+    }
+
+    /** How far past its region's halo a river's last step, its bends and a delta may lie, in blocks, at the most. */
+    private static final int PAST_HALO = 128;
+
+    /**
+     * How far from a point, in blocks along either axis, the edge of a region may lie whose rivers count for a query at
+     * the point: as far as its rivers run past its edges, and as far from a river's middle the cells round the point
+     * hold it (RiverPartition, the cells beside the point's own too). It went by the length of a river's steps end to
+     * end, which no river comes near: the land it grows on ends with its region's halo. Four times the regions were
+     * built and looked up at every column, and nine times at the longest.
+     */
+    public static int queryReach() {
+        return halo() + PAST_HALO + RiverGraphEdge.affectingDistance() + 2 * RiverPartition.CELL_SIZE;
+    }
+
+    /**
+     * How many regions out a region's rivers are weighed against the neighbours' (NEIGHBOUR_ROOM): as far as two
+     * regions' rivers may meet between them. (One, whatever the length: the longer rivers of two regions with a third
+     * between them ran across each other in it.)
+     */
+    public static int neighbourRings(int regionSize) {
+        final int room = (int) Math.ceil((2 * RiverGraphEdge.MAX_WIDTH + RiverGraphEdge.MIN_WIDTH) * NEIGHBOUR_ROOM);
+        return 1 + (2 * (halo() + PAST_HALO) + room) / regionSize;
+    }
 
     /**
      * A region's rivers as they grow from its own coast, linked and widened, with nothing of its
@@ -153,15 +204,16 @@ public final class RiverNetworkBuilder {
 
     /**
      * Grows a region's rivers - see Raw. Safe to call from any thread; MainRivers keeps every
-     * region's, and builds each once.
+     * region's, and builds each once. {@code land}: the world's, shared by its regions.
      */
     public static Raw grow(int rx, int rz, long worldSeed, int regionSize,
-            ChunkGenerator generator, LevelHeightAccessor level, RandomState randomState) {
+            ChunkGenerator generator, RandomState randomState, LandGrid land) {
         final long started = System.nanoTime();
         long regionKey = (((long) rx & 0xFFFFFFFFL) | (((long) rz & 0xFFFFFFFFL) << 32));
         final int minX = rx * regionSize, minZ = rz * regionSize;
-        final OceanField field = OceanField.sample(regionKey, minX - HALO_BLOCKS, minZ - HALO_BLOCKS,
-                regionSize + 2 * HALO_BLOCKS, regionSize + 2 * HALO_BLOCKS, generator, level, randomState);
+        final int halo = halo();
+        final OceanField field = OceanField.sample(regionKey, minX - halo, minZ - halo,
+                regionSize + 2 * halo, regionSize + 2 * halo, generator, randomState, land);
         field.computeDistanceToOcean(regionKey);
 
         final long regionSeed = regionSeed(rx, rz, worldSeed);
@@ -186,7 +238,7 @@ public final class RiverNetworkBuilder {
 
     /**
      * Builds the river macro-graph for a single region from its grown rivers ({@code own}) and its
-     * eight neighbours' ({@code around}): see NEIGHBOUR_ROOM. A pure function of those - so of the
+     * neighbours' ({@code around}, neighbourRings of them out): see NEIGHBOUR_ROOM. A pure function of those - so of the
      * seed and the ground - and each region's to be built once (MainRivers), as it takes
      * {@code own}'s rivers and shapes them in place.
      */
@@ -477,11 +529,11 @@ public final class RiverNetworkBuilder {
                                 startZ = bestShoreZ + 0.5 + Math.sin(seaward) * extension;
                             }
                         }
-                        // No mouth on a shore whose biome keeps rivers out (Config.RIVER_BIOME_CHANCE) - left out
+                        // No mouth on a shore whose biome keeps rivers out (Config.BIOME_WATER_CHANCE) - left out
                         // once all is drawn for it, so the other rivers come out of the region's random as they were.
                         if (riverGenerator.allows(bestShoreX, bestShoreZ)) {
                             riverGenerator.add(new RiverInstance.Builder(rng, startX, startZ, bestAngle,
-                                    RIVER_STEP_LENGTH, RIVER_DEPTH, RIVER_FEATHER));
+                                    RIVER_STEP_LENGTH, depth(), RIVER_FEATHER));
                         }
                     }
                 }
@@ -578,6 +630,22 @@ public final class RiverNetworkBuilder {
                 }
             }
         }
+        // See RiverGraphEdge.headEdge.
+        final double reach = HydrologyManager.headReach();
+        for (RiverGraphEdge edge : edges) {
+            edge.head = edge.sourceEdge() ? null : edge;
+        }
+        for (RiverGraphEdge head : edges) {
+            if (head.sourceEdge()) continue;
+            for (RiverGraphEdge e = head.drainEdge(); e != null; e = e.drainEdge()) {
+                final double d = Math.hypot(e.source().x() - head.source().x(), e.source().y() - head.source().y());
+                if (d >= reach) break;
+                if (e.head == null
+                        || d > Math.hypot(e.source().x() - e.head.source().x(), e.source().y() - e.head.source().y())) {
+                    e.head = head;
+                }
+            }
+        }
     }
 
     /**
@@ -616,7 +684,7 @@ public final class RiverNetworkBuilder {
                 if (!field.isLand(round(vertex.x()), round(vertex.y()))) {
                     return true;
                 }
-                // Not into the land its biome keeps rivers out of (Config.RIVER_BIOME_CHANCE).
+                // Not into the land its biome keeps rivers out of (Config.BIOME_WATER_CHANCE).
                 if (!allows(vertex.x(), vertex.y())) return false;
                 final int prevDist = field.distanceToOcean(round(prev.x()), round(prev.y()));
                 final int nextDist = field.distanceToOcean(round(vertex.x()), round(vertex.y()));
@@ -632,6 +700,53 @@ public final class RiverNetworkBuilder {
     }
 
     /**
+     * The land at the points of the regions' sampling grid, SAMPLE_STEP apart: what the biome there is not an ocean. Kept
+     * by squares of 8 x 8 points, a bit each, for regions' fields lie over each other by their halos - with long rivers
+     * most of one is in its neighbours' - and under a heavy terrain generator every biome is costly.
+     */
+    public static final class LandGrid {
+        private static final int SIDE = 8;
+
+        private final java.util.concurrent.ConcurrentHashMap<Long, Long> squares = new java.util.concurrent.ConcurrentHashMap<>();
+
+        /** The land of {@code cols} by {@code rows} points from the grid's point (gx0, gz0) on, row by row. */
+        private boolean[] window(int gx0, int gz0, int cols, int rows, ChunkGenerator generator, RandomState randomState) {
+            final int qx0 = Math.floorDiv(gx0, SIDE), qx1 = Math.floorDiv(gx0 + cols - 1, SIDE);
+            final int qz0 = Math.floorDiv(gz0, SIDE), qz1 = Math.floorDiv(gz0 + rows - 1, SIDE);
+            final int nqx = qx1 - qx0 + 1, nqz = qz1 - qz0 + 1;
+            final long[] bits = new long[nqx * nqz];
+            final int[] missing = new int[nqx * nqz];
+            int n = 0;
+            for (int k = 0; k < bits.length; k++) {
+                final Long known = squares.get(RiverMathUtils.pack(qx0 + k % nqx, qz0 + k / nqx));
+                if (known != null) bits[k] = known;
+                else missing[n++] = k;
+            }
+            // Over the height sampler's threads: on one, a region's points took minutes on a heavy terrain generator,
+            // and every chunk waited on it.
+            com.AdamNew.dynamicwaters.terrain.CoarseHeightField.forEachParallel(n, m -> {
+                final int k = missing[m], qx = qx0 + k % nqx, qz = qz0 + k / nqx;
+                long square = 0L;
+                for (int b = 0; b < SIDE * SIDE; b++) {
+                    final int x = (qx * SIDE + b % SIDE) * SAMPLE_STEP, z = (qz * SIDE + b / SIDE) * SAMPLE_STEP;
+                    if (!HydrologyManager.isOceanBiomeAt(generator, x, z, randomState)) square |= 1L << b;
+                }
+                bits[k] = square;
+                squares.put(RiverMathUtils.pack(qx, qz), square);
+            });
+            final boolean[] land = new boolean[cols * rows];
+            for (int j = 0; j < rows; j++) {
+                final int gz = gz0 + j, row = (Math.floorDiv(gz, SIDE) - qz0) * nqx, bz = Math.floorMod(gz, SIDE) * SIDE;
+                for (int i = 0; i < cols; i++) {
+                    final int gx = gx0 + i;
+                    land[j * cols + i] = (bits[row + Math.floorDiv(gx, SIDE) - qx0] >>> (bz + Math.floorMod(gx, SIDE)) & 1L) != 0L;
+                }
+            }
+            return land;
+        }
+    }
+
+    /**
      * A coarse, on-demand land/ocean/distance-to-ocean field over a rectangular
      * block-space window, sampled by
      * probing the chunk generator's base height. This is the derived stand-in for
@@ -640,24 +755,13 @@ public final class RiverNetworkBuilder {
      */
     private static final class OceanField {
         static OceanField sample(long regionKey, int originX, int originZ, int width, int depth,
-                ChunkGenerator generator, LevelHeightAccessor level, RandomState randomState) {
+                ChunkGenerator generator, RandomState randomState, LandGrid grid) {
             LoadingProgressTracker.setProgress(regionKey, 0, "Scanning terrain (Biomes)...");
             LoadingProgressTracker.isGenerating = true;
             final int cols = (width + SAMPLE_STEP - 1) / SAMPLE_STEP + 1;
             final int rows = (depth + SAMPLE_STEP - 1) / SAMPLE_STEP + 1;
-            final boolean[] land = new boolean[cols * rows];
-
-            // Land is what the biome there is not an ocean. Column by column over the height
-            // sampler's threads: under a heavy terrain generator every biome is costly - on
-            // Lithosphere a region's six thousand took minutes on one thread, and every chunk
-            // waited on it.
-            com.AdamNew.dynamicwaters.terrain.CoarseHeightField.forEachParallel(cols, i -> {
-                for (int j = 0; j < rows; j++) {
-                    final int x = originX + i * SAMPLE_STEP, z = originZ + j * SAMPLE_STEP;
-                    land[j * cols + i] = !HydrologyManager.isOceanBiomeAt(generator, x, z, randomState);
-                }
-            });
-            return new OceanField(originX, originZ, cols, rows, land);
+            return new OceanField(originX, originZ, cols, rows,
+                    grid.window(Math.floorDiv(originX, SAMPLE_STEP), Math.floorDiv(originZ, SAMPLE_STEP), cols, rows, generator, randomState));
         }
 
         private final int originX, originZ, cols, rows;
@@ -705,15 +809,16 @@ public final class RiverNetworkBuilder {
             distanceToOcean = new int[cols * rows];
             java.util.Arrays.fill(distanceToOcean, -1);
 
-            final Queue<Integer> queue = new ArrayDeque<>();
+            final int[] queue = new int[land.length];
+            int head = 0, tail = 0;
             for (int i = 0; i < land.length; i++) {
                 if (!land[i]) {
                     distanceToOcean[i] = 0;
-                    queue.add(i);
+                    queue[tail++] = i;
                 }
             }
-            while (!queue.isEmpty()) {
-                final int idx = queue.poll();
+            while (head < tail) {
+                final int idx = queue[head++];
                 final int x = idx % cols, z = idx / cols;
                 final int nextDist = distanceToOcean[idx] + 1;
                 for (int dx = -1; dx <= 1; dx++) {
@@ -726,7 +831,7 @@ public final class RiverNetworkBuilder {
                         final int nIdx = nz * cols + nx;
                         if (distanceToOcean[nIdx] == -1) {
                             distanceToOcean[nIdx] = nextDist;
-                            queue.add(nIdx);
+                            queue[tail++] = nIdx;
                         }
                     }
                 }

@@ -52,6 +52,15 @@ public final class WorldShape {
         return data.scale;
     }
 
+    public static Config.LowlandRiverLength length(ServerLevel overworld) {
+        final Data data = data(overworld);
+        if (data.length == null) {
+            data.length = overworld.getGameTime() == 0L ? Config.LOWLAND_RIVER_LENGTH.get() : Config.LowlandRiverLength.NORMAL;
+            data.setDirty();
+        }
+        return data.length;
+    }
+
     private static Data data(ServerLevel level) {
         //? if >=1.20.5 {
         return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), DATA_NAME);
@@ -66,6 +75,7 @@ public final class WorldShape {
         double valleyBelow, tunnelAbove;
         java.util.List<String> valleyBiomes = java.util.List.of(), tunnelBiomes = java.util.List.of();
         Scale scale;
+        Config.LowlandRiverLength length;
 
         //? if >=1.20.5 {
         static Data load(CompoundTag tag, HolderLookup.Provider registries) {
@@ -80,6 +90,10 @@ public final class WorldShape {
             if (tag.contains("LowlandRiverWidth")) {
                 data.scale = new Scale(tag.getDouble("LowlandRiverWidth"), tag.getDouble("LowlandRiverDepth"),
                         tag.getDouble("MountainRiverWidth"), tag.getDouble("MountainRiverDepth"));
+            }
+            final String length = tag.getString("LowlandRiverLength");
+            for (Config.LowlandRiverLength l : Config.LowlandRiverLength.values()) {
+                if (l.name().equals(length)) data.length = l;
             }
             final String by = tag.getString("LowlandRiverCutBy");
             for (Config.LowlandCutBy b : Config.LowlandCutBy.values()) {
@@ -107,6 +121,7 @@ public final class WorldShape {
                 tag.putDouble("MountainRiverWidth", scale.mountainWidth());
                 tag.putDouble("MountainRiverDepth", scale.mountainDepth());
             }
+            if (length != null) tag.putString("LowlandRiverLength", length.name());
             if (cutBy != null) {
                 tag.putString("LowlandRiverCutBy", cutBy.name());
                 tag.putDouble("LowlandValleyBelow", valleyBelow);

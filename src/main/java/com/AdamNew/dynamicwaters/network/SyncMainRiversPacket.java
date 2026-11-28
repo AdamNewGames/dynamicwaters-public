@@ -31,8 +31,10 @@ public record SyncMainRiversPacket(int regionX, int regionZ, List<RiverGraphEdge
     private static List<RiverGraphEdge> readEdges(FriendlyByteBuf buffer) {
         int edgeCount = buffer.readInt();
         List<RiverGraphEdge> edges = new ArrayList<>(edgeCount);
+        final int[] heads = new int[edgeCount];
 
         for (int i = 0; i < edgeCount; i++) {
+            heads[i] = buffer.readInt();
             int width = buffer.readInt();
             boolean sourceEdge = buffer.readBoolean();
             int cachedDrainWidth = buffer.readInt();
@@ -61,6 +63,10 @@ public record SyncMainRiversPacket(int regionX, int regionZ, List<RiverGraphEdge
             );
             edges.add(edge);
         }
+
+        for (int i = 0; i < edgeCount; i++) {
+            if (heads[i] >= 0 && heads[i] < edgeCount) edges.get(i).taperFrom(edges.get(heads[i]));
+        }
         return edges;
     }
 
@@ -68,8 +74,12 @@ public record SyncMainRiversPacket(int regionX, int regionZ, List<RiverGraphEdge
         buffer.writeInt(this.regionX);
         buffer.writeInt(this.regionZ);
         buffer.writeInt(this.edges.size());
+        final java.util.Map<RiverGraphEdge, Integer> index = new java.util.IdentityHashMap<>();
+        for (int i = 0; i < this.edges.size(); i++) index.put(this.edges.get(i), i);
 
         for (RiverGraphEdge edge : this.edges) {
+            final Integer head = edge.headEdge() == null ? null : index.get(edge.headEdge());
+            buffer.writeInt(head == null ? -1 : head);
             buffer.writeInt(edge.width);
             buffer.writeBoolean(edge.sourceEdge());
             buffer.writeInt(edge.drainEdge() == null ? edge.width : edge.drainEdge().width);

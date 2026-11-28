@@ -12,6 +12,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.SurfaceRules;
 import net.minecraft.world.level.levelgen.SurfaceSystem;
 import net.minecraft.world.level.levelgen.WorldGenerationContext;
 
@@ -29,31 +30,40 @@ public final class SurfaceGround {
     static {
         MethodHandle newContext = null, updateXZ = null, updateY = null, applyRule = null, tryApply = null;
         try {
-            final Class<?> context = Class.forName("net.minecraft.world.level.levelgen.SurfaceRules$Context");
-            final Class<?> rule = Class.forName("net.minecraft.world.level.levelgen.SurfaceRules$SurfaceRule");
-            final Class<?> source = Class.forName("net.minecraft.world.level.levelgen.SurfaceRules$RuleSource");
+            final Class<?>[] made = {SurfaceSystem.class, RandomState.class, ChunkAccess.class, NoiseChunk.class,
+                    Function.class, Registry.class, WorldGenerationContext.class};
+            Class<?> context = null, rule = null;
+            for (Class<?> c : SurfaceRules.class.getDeclaredClasses()) {
+                if (context == null && java.util.Arrays.stream(c.getDeclaredConstructors())
+                        .anyMatch(k -> java.util.Arrays.equals(k.getParameterTypes(), made))) {
+                    context = c;
+                } else if (rule == null && c.isInterface() && only(c, BlockState.class, int.class, int.class, int.class) != null) {
+                    rule = c;
+                }
+            }
+            if (context == null || rule == null) throw new IllegalStateException("no surface rule context or rule");
             final MethodHandles.Lookup lookup = MethodHandles.lookup();
-            final Constructor<?> make = context.getDeclaredConstructor(SurfaceSystem.class, RandomState.class,
-                    ChunkAccess.class, NoiseChunk.class, Function.class, Registry.class, WorldGenerationContext.class);
+            final Constructor<?> make = context.getDeclaredConstructor(made);
             make.setAccessible(true);
             newContext = lookup.unreflectConstructor(make).asType(MethodType.methodType(Object.class,
                     SurfaceSystem.class, RandomState.class, ChunkAccess.class, NoiseChunk.class, Function.class,
                     Registry.class, WorldGenerationContext.class));
-            final Method xz = context.getDeclaredMethod("updateXZ", int.class, int.class);
+
+            final Method xz = only(context, void.class, int.class, int.class);
+            final Method y = only(context, void.class, int.class, int.class, int.class, int.class, int.class, int.class);
+
+            final Method apply = only(rule, BlockState.class, int.class, int.class, int.class);
+            if (xz == null || y == null || apply == null) throw new IllegalStateException("surface rule methods not found");
             xz.setAccessible(true);
             updateXZ = lookup.unreflect(xz).asType(MethodType.methodType(void.class, Object.class, int.class, int.class));
-            final Method y = context.getDeclaredMethod("updateY", int.class, int.class, int.class, int.class, int.class,
-                    int.class);
             y.setAccessible(true);
             updateY = lookup.unreflect(y).asType(MethodType.methodType(void.class, Object.class, int.class, int.class,
                     int.class, int.class, int.class, int.class));
             applyRule = lookup.unreflect(Function.class.getMethod("apply", Object.class))
                     .asType(MethodType.methodType(Object.class, Object.class, Object.class));
-            final Method apply = rule.getMethod("tryApply", int.class, int.class, int.class);
             apply.setAccessible(true);
             tryApply = lookup.unreflect(apply)
                     .asType(MethodType.methodType(BlockState.class, Object.class, int.class, int.class, int.class));
-            if (!Function.class.isAssignableFrom(source)) throw new IllegalStateException("RuleSource is no Function");
         } catch (Throwable t) {
             com.mojang.logging.LogUtils.getLogger().warn(
                     "[Dynamic Waters] Surface rules out of reach ({}); river cuts are dressed in grass.", t.toString());
@@ -64,6 +74,17 @@ public final class SurfaceGround {
         UPDATE_Y = updateY;
         APPLY_RULE = applyRule;
         TRY_APPLY = tryApply;
+    }
+
+    private static Method only(Class<?> type, Class<?> returns, Class<?>... params) {
+        Method found = null;
+        for (Method m : type.getDeclaredMethods()) {
+            if (m.isSynthetic() || java.lang.reflect.Modifier.isStatic(m.getModifiers()) || m.getReturnType() != returns
+                    || !java.util.Arrays.equals(m.getParameterTypes(), params)) continue;
+            if (found != null) return null;
+            found = m;
+        }
+        return found;
     }
 
     private final NoiseBasedChunkGenerator generator;

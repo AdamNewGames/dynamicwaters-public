@@ -35,6 +35,12 @@ public class RandomStateMixin implements WiredRouter {
         this.dynamicwaters$wired = this.router;
     }
 
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void dynamicwaters$made(NoiseGeneratorSettings settings, HolderGetter<NormalNoise.NoiseParameters> noises,
+            long seed, CallbackInfo ci) {
+        com.AdamNew.dynamicwaters.terrain.PointMemo.made((RandomState) (Object) this);
+    }
+
     @Override
     public NoiseRouter dynamicwaters$wiredRouter() {
         return this.dynamicwaters$wired;

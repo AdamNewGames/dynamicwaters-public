@@ -35,6 +35,9 @@ public final class RiverFoam {
 
     private static final int THROW_EVERY = 5;
 
+    private static final int THAW_THROW_EVERY = 3;
+    private static final double THAW_PICKS = 0.6D;
+
     private static final int SPRAY_EVERY = 3;
 
     private static final int TALLEST = 24;
@@ -62,8 +65,21 @@ public final class RiverFoam {
         }
     }
 
-    private static boolean falling(FluidState water) {
+    static boolean falling(FluidState water) {
         return water.hasProperty(FlowingFluid.FALLING) && water.getValue(FlowingFluid.FALLING);
+    }
+
+    public static double foamShare() {
+        return Config.RIVER_FOAM_AMOUNT.get() / 100.0D;
+    }
+
+    public static double mistShare() {
+        return Config.RIVER_MIST_AMOUNT.get() / 100.0D;
+    }
+
+    private static int times(RandomSource random, double many) {
+        final int whole = (int) Math.floor(many);
+        return whole + (random.nextDouble() < many - whole ? 1 : 0);
     }
 
     public static void noticeWater(Level level, BlockPos pos, FluidState water) {
@@ -98,14 +114,15 @@ public final class RiverFoam {
             SPOTS.clear();
             spotsLevel = new WeakReference<>(level);
         }
-        final boolean foam = Config.ENABLE_RIVER_FOAM.get();
-        final boolean mist = Config.ENABLE_RIVER_MIST.get();
+        final boolean foam = Config.ENABLE_RIVER_FOAM.get() && Config.RIVER_FOAM_AMOUNT.get() > 0;
+        final boolean mist = Config.ENABLE_RIVER_MIST.get() && Config.RIVER_MIST_AMOUNT.get() > 0;
         if (!foam && !mist) {
             SPOTS.clear();
             return;
         }
         final RandomSource random = level.getRandom();
-        pickRivers(level, px, pz, foam, mist, random);
+        final boolean thaw = foam && com.AdamNew.dynamicwaters.SeasonsCompat.thawSeason(level);
+        pickRivers(level, px, pz, foam, mist, thaw, random);
         if (SPOTS.isEmpty()) {
             return;
         }
@@ -134,7 +151,9 @@ public final class RiverFoam {
                 }
             }
             final boolean far = distSq > reachSq * 0.25D;
-            if (foam && !spot.dry && (now + spot.phase) % THROW_EVERY == 0) {
+            final int every = thaw && com.AdamNew.dynamicwaters.SeasonsCompat.thawAt(level, foot.getX(), foot.getY(), foot.getZ())
+                    ? THAW_THROW_EVERY : THROW_EVERY;
+            if (foam && !spot.dry && (now + spot.phase) % every == 0) {
                 throwFoam(level, foot, spot.fall, far, random);
             }
             if (mist && spot.fall >= SPRAY_FALL && (now + spot.phase) % SPRAY_EVERY == 0) {
@@ -143,11 +162,14 @@ public final class RiverFoam {
         }
     }
 
-    private static void pickRivers(ClientLevel level, int px, int pz, boolean foam, boolean mist,
+    private static void pickRivers(ClientLevel level, int px, int pz, boolean foam, boolean mist, boolean thaw,
             RandomSource random) {
-        final int picks = Mth.clamp(DRIFT_PICKS * 50 / Math.max(1, Config.RIVER_PARTICLE_DENSITY.get()), 2, 400);
+        final int picks = DRIFT_PICKS;
+        final double foamShare = foamShare();
+
+        final int all = thaw ? picks + (int) Math.round(picks * THAW_PICKS) : picks;
         final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        for (int i = 0; i < picks; i++) {
+        for (int i = 0; i < all; i++) {
             final double r = DRIFT_REACH * Math.sqrt(random.nextDouble());
             final double turn = random.nextDouble() * Math.PI * 2.0D;
             final int x = px + Mth.floor(Math.cos(turn) * r);
@@ -155,6 +177,10 @@ public final class RiverFoam {
             at.set(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
             final FluidState water = level.getFluidState(at);
             if (!water.is(FluidTags.WATER)) {
+                continue;
+            }
+            if (i >= picks && (falling(water) || !com.AdamNew.dynamicwaters.SeasonsCompat.thawAt(level, x, at.getY(), z)
+                    || !HydrologyManager.isMountainRiverWater(x, at.getY(), z))) {
                 continue;
             }
             if (falling(water)) {
@@ -174,18 +200,21 @@ public final class RiverFoam {
             if (speedSq <= RIVER) {
                 continue;
             }
-            if (againstBank(level, at, water, flow, speedSq, mist, random)) {
+            if (i < picks && againstBank(level, at, water, flow, speedSq, mist, random)) {
                 continue;
             }
-            if (!foam || random.nextDouble() > Math.min(1.0D, 0.25D + 0.75D * Math.sqrt(speedSq))) {
+            if (!foam) {
                 continue;
             }
-            if (speedSq > RAPIDS) {
-                onSurface(level, at, water, flow, 0.85F + random.nextFloat() * 0.35F, RiverFoamParticle.Style.RAPIDS,
-                        random);
-            } else {
-                onSurface(level, at, water, flow, 0.75F + random.nextFloat() * 0.5F, RiverFoamParticle.Style.DRIFT,
-                        random);
+            final int patches = times(random, Math.min(1.0D, 0.25D + 0.75D * Math.sqrt(speedSq)) * foamShare);
+            for (int p = 0; p < patches; p++) {
+                if (speedSq > RAPIDS) {
+                    onSurface(level, at, water, flow, 0.85F + random.nextFloat() * 0.35F,
+                            RiverFoamParticle.Style.RAPIDS, random);
+                } else {
+                    onSurface(level, at, water, flow, 0.75F + random.nextFloat() * 0.5F, RiverFoamParticle.Style.DRIFT,
+                            random);
+                }
             }
         }
     }
@@ -198,12 +227,12 @@ public final class RiverFoam {
                 into.getOpposite())) {
             return false;
         }
-        if (!mist) {
+        if (!mist || !Config.RIVER_BANK_SPRAY.get()) {
             return true;
         }
         final double surface = pos.getY() + water.getHeight(level, pos);
         final double speed = Math.sqrt(speedSq);
-        final int puffs = speedSq > RAPIDS ? 2 : 1;
+        final int puffs = times(random, (speedSq > RAPIDS ? 2 : 1) * mistShare());
         for (int i = 0; i < puffs; i++) {
             final double across = random.nextDouble() * 0.8D - 0.4D;
             final double x = pos.getX() + 0.5D + into.getStepX() * 0.25D + into.getStepZ() * across;
@@ -246,11 +275,12 @@ public final class RiverFoam {
         } else {
             base = foot.getY() + level.getFluidState(foot).getHeight(level, foot);
         }
-        final int billows = far ? 1 : fall >= 8 ? 2 : 1;
+        final double share = mistShare();
+        final int billows = times(random, (far ? 1 : fall >= 8 ? 2 : 1) * share);
         for (int i = 0; i < billows; i++) {
             puff(level, foot, base, 0.2D, 0.5D, strength, size, RiverMistParticle.Style.FALL, random);
         }
-        final int fine = far ? 0 : fall >= 6 ? 2 : 1;
+        final int fine = times(random, (far ? 0 : fall >= 6 ? 2 : 1) * share);
         for (int i = 0; i < fine; i++) {
             puff(level, foot, base, 0.1D, 0.5D, strength * 1.4D, size, RiverMistParticle.Style.FALL_FINE, random);
         }
@@ -273,6 +303,7 @@ public final class RiverFoam {
         if (far) {
             count = Math.max(1, count / 2);
         }
+        count = times(random, count * foamShare());
         final float size = Math.min(1.4F, 0.85F + fall * 0.03F);
         final double push = 0.04D + Math.min(fall, 16) * 0.005D;
         final BlockPos.MutableBlockPos side = new BlockPos.MutableBlockPos();

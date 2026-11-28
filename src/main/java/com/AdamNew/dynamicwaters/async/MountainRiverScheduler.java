@@ -100,9 +100,9 @@ public final class MountainRiverScheduler {
      */
     private static HydrologyManager.WatershedRegionData obtain(int regionX, int regionZ, ChunkGenerator generator,
                                                   ServerLevel level, RandomState randomState) {
-        long key = HydrologyManager.getRegionKey(regionX, regionZ);
         MountainRegionStore s = store;
-        HydrologyManager.WatershedRegionData data = HydrologyManager.WATERSHED_REGION_CACHE.get(key);
+        HydrologyManager.WatershedRegionData data = HydrologyManager.WATERSHED_REGION_CACHE.get(
+                HydrologyManager.regionCacheKey(regionX, regionZ));
         if (data != null) {
             // In memory does not imply on disk: world generation may have built it first. Write it
             // down now or the next start computes it again.
@@ -152,6 +152,16 @@ public final class MountainRiverScheduler {
             return;                 // before start-up, or no store: keep working without it
         }
         s.writeIfAbsent(regionX, regionZ, data);
+    }
+
+    /**
+     * A region as an earlier run wrote it down, or {@code null}. For world generation, which builds a whole basin tile -
+     * seconds - for a region it has not got in memory: one written down with this store's stamp is what that build
+     * would give again.
+     */
+    public static HydrologyManager.WatershedRegionData stored(int regionX, int regionZ) {
+        MountainRegionStore s = store;
+        return s == null ? null : s.read(regionX, regionZ);
     }
 
     private MountainRiverScheduler() {

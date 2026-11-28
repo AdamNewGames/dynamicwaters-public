@@ -27,7 +27,7 @@ public final class MountainRiverBiome {
                 && Config.dynamicNormalRivers() && HydrologyManager.riversIn(level.getLevel());
     }
 
-    public static void paint(WorldGenLevel level, ChunkAccess chunk, Holder<Biome> river, Holder<Biome> frozen) {
+    public static void paint(WorldGenLevel level, ChunkAccess chunk, RiverBiomes rivers) {
         final long t0 = System.nanoTime();
         final ChunkPos pos = chunk.getPos();
         final int qx0 = QuartPos.fromBlock(pos.getMinBlockX()), qz0 = QuartPos.fromBlock(pos.getMinBlockZ());
@@ -47,7 +47,10 @@ public final class MountainRiverBiome {
             if (!lake && !(Config.MOUNTAIN_RIVER_BIOME.get() && HydrologyManager.inMountainRiverMiddle(x + 0.5, y, z + 0.5))) {
                 continue;
             }
-            biome[i] = frozen != null && land.value().coldEnoughToSnow(at.set(x, y, z)) ? frozen : river;
+            biome[i] = rivers.ownRivers()
+                    ? rivers.at(com.AdamNew.dynamicwaters.terrain.PointMemo.climate(
+                            level.getLevel().getChunkSource().randomState(), qx0 + (i & 3), QuartPos.fromBlock(y), qz0 + (i >> 2)))
+                    : rivers.frozen() != null && land.value().coldEnoughToSnow(at.set(x, y, z)) ? rivers.frozen() : rivers.river();
             from[i] = QuartPos.fromBlock(y - (lake ? LAKE_UNDER : REACH));
             to[i] = QuartPos.fromBlock(y + REACH);
             lowest = Math.min(lowest, from[i]);

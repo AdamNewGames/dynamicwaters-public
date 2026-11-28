@@ -62,6 +62,15 @@ public final class RiverPartition
                 });
             }
         }
+        version.incrementAndGet();
+    }
+
+    /** Raised after every edge put in: what was read off the cells before is stale after (MainRivers.ChunkNearest). */
+    private final java.util.concurrent.atomic.AtomicInteger version = new java.util.concurrent.atomic.AtomicInteger();
+
+    public int version()
+    {
+        return version.get();
     }
 
     /** @return An immutable snapshot of every edge whose bounding box overlaps the cell containing (blockX, blockZ). */
@@ -71,8 +80,12 @@ public final class RiverPartition
         return result != null ? result : List.of();
     }
 
+    /**
+     * A cell's key, mixed: a Long's hash is its halves XORed, so the cells along a diagonal shared a bin - the bins
+     * grew into trees, compared by reflection on every lookup, and a column asks nine.
+     */
     private static long cellKey(int px, int pz)
     {
-        return ((long) px & 0xFFFFFFFFL) | (((long) pz & 0xFFFFFFFFL) << 32);
+        return it.unimi.dsi.fastutil.HashCommon.mix(((long) px & 0xFFFFFFFFL) | (((long) pz & 0xFFFFFFFFL) << 32));
     }
 }

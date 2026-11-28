@@ -11,6 +11,7 @@ import net.minecraft.world.level.levelgen.RandomState;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class RiverChance {
@@ -18,55 +19,108 @@ public final class RiverChance {
     private static final int PATCH = 192;
     private static final int CACHE_LIMIT = 200_000;
 
-    private record Rule(BiomeList biomes, float chance) {
+    public enum Kind {
+        LOWLAND("lowland"), MOUNTAIN("mountain"), LAKES("lakes");
+
+        public final String word;
+
+        Kind(String word) {
+            this.word = word;
+        }
     }
 
-    private record Rules(List<? extends String> from, List<Rule> rules) {
+    public record Rule(List<String> biomes, float[] chances) {
+        public float chance(Kind kind) {
+            return chances[kind.ordinal()];
+        }
+
+        public String text() {
+            final StringBuilder s = new StringBuilder(String.join(" ", biomes)).append(" ->");
+            for (Kind k : Kind.values()) {
+                if (k.ordinal() > 0) s.append(',');
+                s.append(' ').append(k.word).append(' ').append(number(chances[k.ordinal()]));
+            }
+            return s.toString();
+        }
+
+        public static Rule parse(String text) {
+            final int arrow = text.indexOf("->");
+            if (arrow < 0) return null;
+            final List<String> biomes = new ArrayList<>();
+            for (String b : text.substring(0, arrow).trim().split("\\s+")) {
+                if (!b.isEmpty()) biomes.add(b);
+            }
+            if (biomes.isEmpty()) return null;
+            final float[] chances = { 1.0f, 1.0f, 1.0f };
+            for (String part : text.substring(arrow + 2).split(",")) {
+                final String[] w = part.trim().split("\\s+");
+                if (w.length != 2) continue;
+                for (Kind k : Kind.values()) {
+                    if (!k.word.equals(w[0].toLowerCase(Locale.ROOT))) continue;
+                    try {
+                        chances[k.ordinal()] = Mth.clamp(Float.parseFloat(w[1]), 0.0f, 1.0f);
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+            return new Rule(List.copyOf(biomes), chances);
+        }
+
+        private static String number(float v) {
+            final float r = Math.round(v * 100.0f) / 100.0f;
+            return r == Math.rint(r) ? Integer.toString((int) r) : Float.toString(r);
+        }
+    }
+
+    private record Compiled(BiomeList biomes, float[] chances) {
+    }
+
+    private record Rules(List<? extends String> from, List<Compiled> rules) {
     }
 
     private static volatile Rules RULES = new Rules(null, List.of());
-    private static final ConcurrentHashMap<Long, Float> GRID_CHANCE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, float[]> GRID_CHANCE = new ConcurrentHashMap<>();
+    private static final float[] ANYWHERE = { 1.0f, 1.0f, 1.0f };
 
     private RiverChance() {
     }
 
-    private static List<Rule> rules() {
-        final List<? extends String> config = Config.RIVER_BIOME_CHANCE.get();
+    private static List<Compiled> rules() {
+        final List<? extends String> config = Config.BIOME_WATER_CHANCE.get();
         final Rules known = RULES;
         if (known.from() == config) return known.rules();
-        final List<Rule> out = new ArrayList<>();
+        final List<Compiled> out = new ArrayList<>();
         for (String entry : config) {
-            final String[] parts = entry.trim().split("\\s+");
-            if (parts.length < 2) continue;
-            final float chance;
-            try {
-                chance = Mth.clamp(Float.parseFloat(parts[parts.length - 1]), 0.0f, 1.0f);
-            } catch (NumberFormatException e) {
-                continue;
-            }
-            out.add(new Rule(BiomeList.of(List.of(parts).subList(0, parts.length - 1)), chance));
+            final Rule r = Rule.parse(entry);
+            if (r != null) out.add(new Compiled(BiomeList.of(r.biomes()), r.chances()));
         }
         RULES = new Rules(config, List.copyOf(out));
         GRID_CHANCE.clear();
         return out;
     }
 
-    public static boolean any() {
-        return !rules().isEmpty();
+    public static boolean any(Kind kind) {
+        for (Compiled r : rules()) {
+            if (r.chances()[kind.ordinal()] < 1.0f) return true;
+        }
+        return false;
     }
 
-    public static double at(double x, double z, ChunkGenerator generator, RandomState randomState) {
-        final List<Rule> rules = rules();
+    public static double at(double x, double z, Kind kind, ChunkGenerator generator, RandomState randomState) {
+        final List<Compiled> rules = rules();
         if (rules.isEmpty() || generator == null || randomState == null) return 1.0;
+        final int k = kind.ordinal();
         final double fx = x / GRID, fz = z / GRID;
         final int i = Mth.floor(fx), j = Mth.floor(fz);
         final double tx = fx - i, tz = fz - j;
-        return Mth.lerp(tz, Mth.lerp(tx, gridChance(i, j, rules, generator, randomState), gridChance(i + 1, j, rules, generator, randomState)),
-                Mth.lerp(tx, gridChance(i, j + 1, rules, generator, randomState), gridChance(i + 1, j + 1, rules, generator, randomState)));
+        return Mth.lerp(tz, Mth.lerp(tx, gridChance(i, j, rules, generator, randomState)[k],
+                        gridChance(i + 1, j, rules, generator, randomState)[k]),
+                Mth.lerp(tx, gridChance(i, j + 1, rules, generator, randomState)[k],
+                        gridChance(i + 1, j + 1, rules, generator, randomState)[k]));
     }
 
     public static boolean lowlandAllows(double x, double z, long seed, ChunkGenerator generator, RandomState randomState) {
-        final double chance = at(x, z, generator, randomState);
+        final double chance = at(x, z, Kind.LOWLAND, generator, randomState);
         if (chance >= 1.0) return true;
         if (chance <= 0.0) return false;
         final int px = Mth.floor(x / PATCH), pz = Mth.floor(z / PATCH);
@@ -77,9 +131,9 @@ public final class RiverChance {
         return ((h >>> 40) * 0x1.0p-24) < chance;
     }
 
-    private static float gridChance(int gi, int gj, List<Rule> rules, ChunkGenerator generator, RandomState randomState) {
+    private static float[] gridChance(int gi, int gj, List<Compiled> rules, ChunkGenerator generator, RandomState randomState) {
         final long key = ((long) gi << 32) ^ (gj & 0xFFFFFFFFL);
-        final Float known = GRID_CHANCE.get(key);
+        final float[] known = GRID_CHANCE.get(key);
         if (known != null) return known;
         final int x = gi * GRID, z = gj * GRID;
         final int ground = CoarseHeightField.sample(Math.floorDiv(x, CoarseHeightField.CELL_SIZE),
@@ -87,14 +141,14 @@ public final class RiverChance {
 
         final boolean was = HydrologyManager.isGeneratingRivers();
         HydrologyManager.setGeneratingRivers(true);
-        float chance = 1.0f;
+        float[] chances = ANYWHERE;
         try {
-            final Holder<Biome> biome = generator.getBiomeSource().getNoiseBiome(QuartPos.fromBlock(x),
+            final Holder<Biome> biome = PointMemo.biome(generator, QuartPos.fromBlock(x),
                     QuartPos.fromBlock(Math.max(ground, HydrologyManager.getSeaLevel())), QuartPos.fromBlock(z),
-                    randomState.sampler());
-            for (Rule r : rules) {
+                    randomState);
+            for (Compiled r : rules) {
                 if (r.biomes().test(biome)) {
-                    chance = r.chance();
+                    chances = r.chances();
                     break;
                 }
             }
@@ -102,8 +156,8 @@ public final class RiverChance {
             HydrologyManager.setGeneratingRivers(was);
         }
         if (GRID_CHANCE.size() >= CACHE_LIMIT) GRID_CHANCE.clear();
-        GRID_CHANCE.put(key, chance);
-        return chance;
+        GRID_CHANCE.put(key, chances);
+        return chances;
     }
 
     public static void clearCaches() {

@@ -82,7 +82,15 @@ public final class RiverWaterColor implements ColorResolver {
         } catch (IllegalStateException notLoadedYet) {
             return;
         }
-        final int want = level == null || !on ? 0 : level.isThundering() ? 2 : level.isRaining() ? 1 : 0;
+        final int want;
+        if (level == null || !on) {
+            want = 0;
+        } else {
+            final Boolean here = minecraft.player == null ? null
+                    : com.AdamNew.dynamicwaters.SeasonsCompat.raining(level, minecraft.player.blockPosition());
+            final boolean rain = here != null ? here : level.isRaining();
+            want = !rain ? 0 : level.isThundering() ? 2 : 1;
+        }
         if (want == mud) {
             clearing = 0;
             return;

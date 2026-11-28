@@ -148,7 +148,7 @@ public final class LowlandCut {
     }
 
     private static float gridGround(int gi, int gj, ChunkGenerator generator, RandomState randomState) {
-        final long key = ((long) gi << 32) ^ (gj & 0xFFFFFFFFL);
+        final long key = gridKey(gi, gj);
         final Float known = GROUND.get(key);
         if (known != null) return known;
         final int cx = gi * CUT_GROUND_GRID, cz = gj * CUT_GROUND_GRID;
@@ -171,8 +171,12 @@ public final class LowlandCut {
         return g;
     }
 
+    private static long gridKey(int gi, int gj) {
+        return it.unimi.dsi.fastutil.HashCommon.mix(((long) gi << 32) ^ (gj & 0xFFFFFFFFL));
+    }
+
     private static byte kindAt(int gi, int gj, ChunkGenerator generator, RandomState randomState) {
-        final long key = ((long) gi << 32) ^ (gj & 0xFFFFFFFFL);
+        final long key = gridKey(gi, gj);
         final Byte known = GRID.get(key);
         if (known != null) return known;
         final int x = gi * BIOME_GRID, z = gj * BIOME_GRID;
@@ -183,10 +187,10 @@ public final class LowlandCut {
         HydrologyManager.setGeneratingRivers(true);
         byte kind;
         try {
-            final Holder<Biome> biome = generator.getBiomeSource().getNoiseBiome(QuartPos.fromBlock(x),
+            final Holder<Biome> biome = PointMemo.biome(generator, QuartPos.fromBlock(x),
                     QuartPos.fromBlock(Math.max(ground, HydrologyManager.getSeaLevel())), QuartPos.fromBlock(z),
-                    randomState.sampler());
-            kind = VALLEY_MATCH.test(biome) ? VALLEY : TUNNEL_MATCH.test(biome) ? TUNNEL : GORGE;
+                    randomState);
+            kind =VALLEY_MATCH.test(biome) ? VALLEY : TUNNEL_MATCH.test(biome) ? TUNNEL : GORGE;
         } finally {
             HydrologyManager.setGeneratingRivers(was);
         }

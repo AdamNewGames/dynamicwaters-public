@@ -27,7 +27,39 @@ public final class RiverOxbows {
 
     static final double OXBOW_MOUNTAIN_CLEAR = 4.0;
 
-    public record Oxbow(double ox, double oz, double radius, double away, double halfWidth) {
+    public static final class Oxbow {
+        private final double ox, oz, radius, away, halfWidth;
+
+        private volatile byte fit;
+
+        Oxbow(double ox, double oz, double radius, double away, double halfWidth) {
+            this.ox = ox;
+            this.oz = oz;
+            this.radius = radius;
+            this.away = away;
+            this.halfWidth = halfWidth;
+        }
+
+        public double ox() {
+            return ox;
+        }
+
+        public double oz() {
+            return oz;
+        }
+
+        public double radius() {
+            return radius;
+        }
+
+        public double away() {
+            return away;
+        }
+
+        public double halfWidth() {
+            return halfWidth;
+        }
+
         double reach() {
             return radius + halfWidth + BANK;
         }
@@ -45,9 +77,10 @@ public final class RiverOxbows {
         double best = Double.MAX_VALUE;
         Oxbow at = null;
         for (RiverGraphEdge edge : edges) {
-            for (Oxbow o : oxbowsOf(edge, seaLevel, generator, randomState)) {
+            for (Oxbow o : oxbowsOf(edge, generator, randomState)) {
                 final double dx = x - o.ox(), dz = z - o.oz();
                 if (dx * dx + dz * dz > (o.reach() + o.radius()) * (o.reach() + o.radius())) continue;
+                if (!fitsOnce(o, seaLevel, generator, randomState)) continue;
                 final double d = ringDistance(o, x, z) - widthAt(o, x, z);
                 if (d < best) {
                     best = d;
@@ -100,7 +133,7 @@ public final class RiverOxbows {
         return o.halfWidth() * (1.0 - 0.45 * t * t * t);
     }
 
-    static Oxbow[] oxbowsOf(RiverGraphEdge edge, int seaLevel, ChunkGenerator generator, RandomState randomState) {
+    static Oxbow[] oxbowsOf(RiverGraphEdge edge, ChunkGenerator generator, RandomState randomState) {
         if (edge.delta() || generator == null || randomState == null) return NONE;
         Oxbow[] known = OXBOWS.get(edge);
         if (known != null) return known;
@@ -136,17 +169,25 @@ public final class RiverOxbows {
             final double halfWidth = 3.0 + 2.0 * draw(seed, 3 * k + 2);
             final double riverWater = HydrologyManager.normalRiverWaterRadius(edge.widthAt(p[0], p[1]));
             final double off = riverWater + OXBOW_GAP + halfWidth + radius * -Math.cos(OXBOW_SPAN);
-            final Oxbow o = new Oxbow(p[0] + nx * off, p[1] + nz * off, radius, Math.atan2(nz, nx), halfWidth);
-            if (fits(o, seaLevel, generator, randomState)) found.add(o);
+            found.add(new Oxbow(p[0] + nx * off, p[1] + nz * off, radius, Math.atan2(nz, nx), halfWidth));
         }
         known = found.isEmpty() ? NONE : found.toArray(new Oxbow[0]);
-        if (OXBOWS.put(edge, known) == null && LAB) {
-            for (Oxbow o : known) {
+        final Oxbow[] first = OXBOWS.putIfAbsent(edge, known);
+        return first != null ? first : known;
+    }
+
+    private static boolean fitsOnce(Oxbow o, int seaLevel, ChunkGenerator generator, RandomState randomState) {
+        byte f = o.fit;
+        if (f == 0) {
+            final boolean yes = fits(o, seaLevel, generator, randomState);
+            f = (byte) (yes ? 2 : 1);
+            o.fit = f;
+            if (yes && LAB) {
                 com.mojang.logging.LogUtils.getLogger().info("Dynamic Waters lab: oxbow at {} {} radius {}",
                         Math.round(o.ox()), Math.round(o.oz()), Math.round(o.radius()));
             }
         }
-        return known;
+        return f == 2;
     }
 
     private static boolean fits(Oxbow o, int seaLevel, ChunkGenerator generator, RandomState randomState) {

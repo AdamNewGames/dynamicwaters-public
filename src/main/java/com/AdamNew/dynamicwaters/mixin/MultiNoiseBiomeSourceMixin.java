@@ -2,25 +2,39 @@ package com.AdamNew.dynamicwaters.mixin;
 
 import com.AdamNew.dynamicwaters.HydrologyManager;
 import com.AdamNew.dynamicwaters.MainRivers;
+import com.AdamNew.dynamicwaters.RiverBiomeSource;
+import com.AdamNew.dynamicwaters.RiverBiomes;
 import com.AdamNew.dynamicwaters.river.RiverContext;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = MultiNoiseBiomeSource.class, priority = 900)
-public class MultiNoiseBiomeSourceMixin {
+public class MultiNoiseBiomeSourceMixin implements RiverBiomeSource {
     @Unique
-    private volatile Holder<Biome> dynamicwaters$riverBiome;
+    private volatile RiverBiomes dynamicwaters$riverBiomes;
 
-    @Unique
-    private volatile Holder<Biome> dynamicwaters$frozenRiverBiome;
-    @Unique
-    private volatile boolean dynamicwaters$riverBiomeFound;
+    @Shadow
+    private Climate.ParameterList<Holder<Biome>> parameters() {
+        throw new AssertionError();
+    }
+
+    @Override
+    public RiverBiomes dynamicwaters$riverBiomes() {
+        RiverBiomes found = dynamicwaters$riverBiomes;
+        if (found == null) {
+            found = RiverBiomes.of(((MultiNoiseBiomeSource) (Object) this).possibleBiomes(), parameters().values());
+            dynamicwaters$riverBiomes = found;
+        }
+        return found;
+    }
 
     @Unique
     private static final float DYNAMICWATERS_FROZEN_BELOW = 0.15f;
@@ -50,7 +64,7 @@ public class MultiNoiseBiomeSourceMixin {
             final int ground = com.AdamNew.dynamicwaters.terrain.CoarseHeightField.sample(
                     Math.floorDiv(qx * 4 + 2, cell), Math.floorDiv(qz * 4 + 2, cell),
                     HydrologyManager.getGlobalGenerator(), HydrologyManager.getGlobalRandomState());
-            if (source.getNoiseBiome(qx, Math.floorDiv(ground + 2, 4), qz, sampler).value().getBaseTemperature()
+            if (com.AdamNew.dynamicwaters.terrain.PointMemo.biome(source, qx, Math.floorDiv(ground + 2, 4), qz, sampler).value().getBaseTemperature()
                     < DYNAMICWATERS_FROZEN_BELOW && ++cold >= 2) {
                 return true;
             }
@@ -64,22 +78,9 @@ public class MultiNoiseBiomeSourceMixin {
             return;
         }
         if (!HydrologyManager.isGeneratingRivers() && HydrologyManager.getGlobalGenerator() != null && HydrologyManager.getGlobalRandomState() != null) {
-            if (!dynamicwaters$riverBiomeFound) {
-                MultiNoiseBiomeSource source = (MultiNoiseBiomeSource)(Object)this;
-                for (Holder<Biome> holder : source.possibleBiomes()) {
-                    if (holder.unwrapKey().isEmpty()) continue;
-                    final String path = holder.unwrapKey().get().location().getPath();
-                    if (dynamicwaters$riverBiome == null && path.equals("river")) {
-                        dynamicwaters$riverBiome = holder;
-                    } else if (dynamicwaters$frozenRiverBiome == null && path.equals("frozen_river")) {
-                        dynamicwaters$frozenRiverBiome = holder;
-                    }
-                }
-                dynamicwaters$riverBiomeFound = true;
-            }
-            final Holder<Biome> cachedRiverBiome = dynamicwaters$riverBiome;
+            final RiverBiomes rivers = dynamicwaters$riverBiomes();
 
-            if (cachedRiverBiome != null) {
+            if (!rivers.none()) {
                 double worldX = x * 4.0 + 2.0;
                 double worldY = y * 4.0 + 2.0;
                 double worldZ = z * 4.0 + 2.0;
@@ -88,19 +89,34 @@ public class MultiNoiseBiomeSourceMixin {
                     return;
                 }
 
+                final com.AdamNew.dynamicwaters.RiverBiomeColumns columns = com.AdamNew.dynamicwaters.RiverBiomeColumns.get();
+                final Object kept = columns.find(this, sampler, x, z);
+                if (kept != null) {
+                    if (kept != com.AdamNew.dynamicwaters.RiverBiomeColumns.NONE) cir.setReturnValue((Holder<Biome>) kept);
+                    return;
+                }
+                final int clears = MainRivers.clears();
+                Object answer = com.AdamNew.dynamicwaters.RiverBiomeColumns.NONE;
                 HydrologyManager.setGeneratingRivers(true);
                 try {
                     RiverContext info = MainRivers.findNearest(worldX, worldZ, HydrologyManager.getGlobalGenerator(), HydrologyManager.getDummyAccessor(), HydrologyManager.getGlobalRandomState());
 
                     if (info != null && dynamicwaters$inRiverWater(info, worldX, worldZ)
                             && !HydrologyManager.riverSplitLand(worldX, worldZ)) {
-                        final Holder<Biome> frozen = dynamicwaters$frozenRiverBiome;
-                        cir.setReturnValue(frozen != null && dynamicwaters$coldLand(x, z, sampler) ? frozen : cachedRiverBiome);
-                        return;
+                        final Holder<Biome> river;
+                        if (rivers.ownRivers()) {
+                            river = rivers.at(com.AdamNew.dynamicwaters.terrain.PointMemo.climate(
+                                    HydrologyManager.getGlobalRandomState(), x, Math.floorDiv(HydrologyManager.getSeaLevel(), 4), z));
+                        } else {
+                            river = rivers.frozen() != null && dynamicwaters$coldLand(x, z, sampler) ? rivers.frozen() : rivers.river();
+                        }
+                        answer = river;
+                        cir.setReturnValue(river);
                     }
                 } finally {
                     HydrologyManager.setGeneratingRivers(false);
                 }
+                columns.keep(this, sampler, x, z, clears, answer);
             }
         }
     }
@@ -127,7 +143,8 @@ public class MultiNoiseBiomeSourceMixin {
                     HydrologyManager.getGlobalGenerator(), HydrologyManager.getGlobalRandomState());
             final int surface = Math.floorDiv(ground + 2, 4);
             if (y >= surface) return;
-            cir.setReturnValue(((MultiNoiseBiomeSource) (Object) this).getNoiseBiome(x, surface, z, sampler));
+            cir.setReturnValue(com.AdamNew.dynamicwaters.terrain.PointMemo.biome((MultiNoiseBiomeSource) (Object) this,
+                    x, surface, z, sampler));
         } finally {
             HydrologyManager.setGeneratingRivers(false);
         }

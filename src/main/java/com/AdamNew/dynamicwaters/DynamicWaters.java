@@ -44,12 +44,14 @@ public class DynamicWaters {
 
     public static void onServerAboutToStart() {
         HydrologyManager.resetForServer();
+        if (!Platform.isClient()) TerrainPreset.logRecommended();
     }
 
     public static void onLevelLoad(net.minecraft.server.level.ServerLevel level) {
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             HydrologyManager.setRiverScale(WorldShape.scale(level));
             HydrologyManager.setLowlandCut(WorldShape.cut(level));
+            HydrologyManager.setLowlandLength(WorldShape.length(level));
             HydrologyManager.setGlobalGenerator(level.getChunkSource().getGenerator(), level.getChunkSource().randomState());
             HydrologyManager.setSeed(level.getSeed());
             HydrologyManager.setSeaLevel(level.getSeaLevel());
@@ -95,17 +97,94 @@ public class DynamicWaters {
         com.AdamNew.dynamicwaters.async.MountainRiverScheduler.startPreWarm(server, server.overworld());
         final String labTiles = System.getProperty("dynamicwaters.labTiles");
         if (labTiles != null) HydrologyManager.labBuildTiles(labTiles, server.overworld());
+        final String labVanillaFlow = System.getProperty("dynamicwaters.labVanillaFlow");
+        if (labVanillaFlow != null) VanillaRiverFlow.labDump(labVanillaFlow, server.overworld());
+        final String labTerrainGrid = System.getProperty("dynamicwaters.labTerrainGrid");
+        if (labTerrainGrid != null) labTerrainGrid(labTerrainGrid, server.overworld());
+        final String labLowlandEdges = System.getProperty("dynamicwaters.labLowlandEdges");
+        if (labLowlandEdges != null) labLowlandEdges(labLowlandEdges, server.overworld());
 
         if (Boolean.getBoolean("dynamicwaters.labCarveNow")) HydrologyManager.labCarveColumns(server.overworld());
     }
 
+    private static void labLowlandEdges(String spec, net.minecraft.server.level.ServerLevel level) {
+        final String[] p = spec.split(",");
+        final String file = p[p.length - 1].trim();
+        final Thread t = new Thread(() -> {
+            final net.minecraft.world.level.chunk.ChunkGenerator gen = level.getChunkSource().getGenerator();
+            final net.minecraft.world.level.levelgen.RandomState rs = level.getChunkSource().randomState();
+            final java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> all = new java.util.ArrayList<>();
+            final java.util.Map<com.AdamNew.dynamicwaters.river.RiverGraphEdge, Integer> index = new java.util.IdentityHashMap<>();
+            for (int r = 0; r + 4 < p.length; r += 4) {
+                final int x0 = Integer.parseInt(p[r].trim()), z0 = Integer.parseInt(p[r + 1].trim());
+                final int x1 = Integer.parseInt(p[r + 2].trim()), z1 = Integer.parseInt(p[r + 3].trim());
+                for (int rx = Math.floorDiv(x0, MainRivers.REGION_SIZE); rx <= Math.floorDiv(x1, MainRivers.REGION_SIZE); rx++) {
+                    for (int rz = Math.floorDiv(z0, MainRivers.REGION_SIZE); rz <= Math.floorDiv(z1, MainRivers.REGION_SIZE); rz++) {
+                        for (com.AdamNew.dynamicwaters.river.RiverGraphEdge e : MainRivers.getRegion(rx, rz, gen, HydrologyManager.getDummyAccessor(), rs)) {
+                            if (index.putIfAbsent(e, all.size()) == null) all.add(e);
+                        }
+                    }
+                }
+            }
+            final StringBuilder sb = new StringBuilder(), raw = new StringBuilder();
+            for (int i = 0; i < all.size(); i++) {
+                final com.AdamNew.dynamicwaters.river.RiverGraphEdge e = all.get(i);
+                raw.append(String.format(java.util.Locale.ROOT, "%d %.1f %.1f %.1f %.1f%n", i, e.source().x(), e.source().y(), e.drain().x(), e.drain().y()));
+                final Integer d = e.drainEdge() == null ? null : index.get(e.drainEdge());
+                sb.append(i).append(' ').append(e.width).append(' ').append(d == null ? -1 : d).append(' ').append(e.delta() ? 1 : 0)
+                        .append(' ').append(String.format(java.util.Locale.ROOT, "%.1f %.1f",
+                                HydrologyManager.waterRadiusAt(e, e.source().x(), e.source().y()),
+                                HydrologyManager.waterRadiusAt(e, e.drain().x(), e.drain().y())));
+                for (double v : e.fractal().segments) sb.append(' ').append(String.format(java.util.Locale.ROOT, "%.1f", v));
+                sb.append('\n');
+            }
+            try {
+                java.nio.file.Files.writeString(java.nio.file.Path.of(file), sb);
+                java.nio.file.Files.writeString(java.nio.file.Path.of(file + ".raw"), raw);
+            } catch (java.io.IOException e) {
+                com.mojang.logging.LogUtils.getLogger().error("[labLowlandEdges] write failed", e);
+            }
+            com.mojang.logging.LogUtils.getLogger().info("[labLowlandEdges] done: {} edges", all.size());
+        }, "DynamicWaters-LabLowlandEdges");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static void labTerrainGrid(String spec, net.minecraft.server.level.ServerLevel level) {
+        final String[] p = spec.split(",");
+        final int x0 = Integer.parseInt(p[0].trim()), z0 = Integer.parseInt(p[1].trim());
+        final int x1 = Integer.parseInt(p[2].trim()), z1 = Integer.parseInt(p[3].trim()), step = Integer.parseInt(p[4].trim());
+        final String file = p[5].trim();
+        final Thread t = new Thread(() -> {
+            final net.minecraft.world.level.chunk.ChunkGenerator gen = level.getChunkSource().getGenerator();
+            final net.minecraft.world.level.levelgen.RandomState rs = level.getChunkSource().randomState();
+            final long t0 = System.nanoTime();
+            final String rows = java.util.stream.IntStream.rangeClosed(0, (z1 - z0) / step).parallel().mapToObj(row -> {
+                final int z = z0 + row * step;
+                final StringBuilder sb = new StringBuilder();
+                for (int x = x0; x <= x1; x += step) {
+                    final int h = com.AdamNew.dynamicwaters.terrain.CoarseHeightField.surfaceAt(x, z, gen, rs);
+                    final net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> b = gen.getBiomeSource().getNoiseBiome(
+                            x >> 2, Math.max(level.getSeaLevel(), h) >> 2, z >> 2, rs.sampler());
+                    sb.append(x).append(' ').append(z).append(' ').append(h).append(' ')
+                            .append(b.unwrapKey().map(k -> k.location().toString()).orElse("?")).append('\n');
+                }
+                return sb.toString();
+            }).collect(java.util.stream.Collectors.joining());
+            try {
+                java.nio.file.Files.writeString(java.nio.file.Path.of(file), rows);
+            } catch (java.io.IOException e) {
+                com.mojang.logging.LogUtils.getLogger().error("[labTerrainGrid] write failed", e);
+            }
+            com.mojang.logging.LogUtils.getLogger().info("[labTerrainGrid] done in {} s", (System.nanoTime() - t0) / 1_000_000_000L);
+        }, "DynamicWaters-LabTerrainGrid");
+        t.setDaemon(true);
+        t.start();
+    }
+
     public static void onChunkSent(net.minecraft.server.level.ServerPlayer player, net.minecraft.server.level.ServerLevel level,
             net.minecraft.world.level.chunk.LevelChunk chunk) {
-        final byte[] angles = VanillaRiverFlow.chunkAngles(level, chunk);
-        if (angles != null) {
-            Platform.sendToPlayer(player,
-                    new com.AdamNew.dynamicwaters.network.SyncVanillaFlowPacket(chunk.getPos().x, chunk.getPos().z, angles));
-        }
+        VanillaRiverFlow.sendWithChunk(player, level, chunk);
         LivingCurrent.sendWithChunk(player, level, chunk);
     }
 
@@ -195,7 +274,7 @@ public class DynamicWaters {
                         long key = ((long) nrx << 32) | (nrz & 0xFFFFFFFFL);
                         if (sent.add(key)) {
                             com.AdamNew.dynamicwaters.HydrologyManager.WatershedRegionData regionData = com.AdamNew.dynamicwaters.HydrologyManager.WATERSHED_REGION_CACHE
-                                    .get(com.AdamNew.dynamicwaters.HydrologyManager.getRegionKey(nrx, nrz));
+                                    .get(com.AdamNew.dynamicwaters.HydrologyManager.regionCacheKey(nrx, nrz));
                             if (regionData != null) {
                                 Platform.sendToPlayer(
                                         serverPlayer,
@@ -209,8 +288,9 @@ public class DynamicWaters {
                 final int mrz = Math.floorDiv(serverPlayer.blockPosition().getZ(), com.AdamNew.dynamicwaters.MainRivers.REGION_SIZE);
                 final java.util.Set<Long> sentLowland = SENT_LOWLAND_REGIONS.computeIfAbsent(serverPlayer.getUUID(),
                         k -> java.util.concurrent.ConcurrentHashMap.newKeySet());
-                for (int dx = -1; dx <= 1; dx++) {
-                    for (int dz = -1; dz <= 1; dz++) {
+                final int lowlandReach = com.AdamNew.dynamicwaters.MainRivers.sendRadius();
+                for (int dx = -lowlandReach; dx <= lowlandReach; dx++) {
+                    for (int dz = -lowlandReach; dz <= lowlandReach; dz++) {
                         final long key = ((long) (mrx + dx) << 32) | ((mrz + dz) & 0xFFFFFFFFL);
                         if (!sentLowland.add(key)) continue;
                         java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> mainRivers = com.AdamNew.dynamicwaters.MainRivers.getRegion(
@@ -251,8 +331,9 @@ public class DynamicWaters {
                     k -> java.util.concurrent.ConcurrentHashMap.newKeySet());
             final int mrx = Math.floorDiv(chunkX << 4, com.AdamNew.dynamicwaters.MainRivers.REGION_SIZE);
             final int mrz = Math.floorDiv(chunkZ << 4, com.AdamNew.dynamicwaters.MainRivers.REGION_SIZE);
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
+            final int lowlandReach = com.AdamNew.dynamicwaters.MainRivers.sendRadius();
+            for (int dx = -lowlandReach; dx <= lowlandReach; dx++) {
+                for (int dz = -lowlandReach; dz <= lowlandReach; dz++) {
                     final long key = ((long) (mrx + dx) << 32) | ((mrz + dz) & 0xFFFFFFFFL);
                     if (sent.contains(key)) continue;
 
@@ -276,8 +357,10 @@ public class DynamicWaters {
             return java.util.List.of();
         }
         final java.util.List<BuiltInPack> packs = new java.util.ArrayList<>();
-        packs.add(new BuiltInPack("dynamicwaters_rivers", "Dynamic Waters Rivers Override"));
+
+        if (!Platform.isModLoaded("mr_lithosphere")) packs.add(new BuiltInPack("dynamicwaters_rivers", "Dynamic Waters Rivers Override"));
         if (Platform.isModLoaded("tectonic")) packs.add(new BuiltInPack("dynamicwaters_tectonic", "Dynamic Waters Tectonic Compat"));
+
         if (Platform.isModLoaded("mr_lithosphere")) packs.add(new BuiltInPack("dynamicwaters_lithosphere", "Dynamic Waters Lithosphere Compat"));
 
         if (Platform.isModLoaded("abridged")) packs.add(new BuiltInPack("dynamicwaters_abridged", "Dynamic Waters Abridged Compat"));
@@ -377,7 +460,7 @@ public class DynamicWaters {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     HydrologyManager.WatershedRegionData data = HydrologyManager.WATERSHED_REGION_CACHE
-                            .get(HydrologyManager.getRegionKey(rx + dx, rz + dz));
+                            .get(HydrologyManager.regionCacheKey(rx + dx, rz + dz));
                     if (data == null) continue;
                     cachedRegions++;
                     for (WatershedPath q : data.allPaths) {

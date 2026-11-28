@@ -12,6 +12,7 @@ public class ClientLevelFoamMixin {
     @Inject(method = "animateTick", at = @At("TAIL"))
     private void dynamicwaters$throwRiverFoam(int x, int y, int z, CallbackInfo ci) {
         RiverFoam.tick((ClientLevel) (Object) this, x, y, z);
+        com.AdamNew.dynamicwaters.client.RiverSounds.tick((ClientLevel) (Object) this, x, y, z);
         com.AdamNew.dynamicwaters.client.RiverWaterColor.tick();
     }
 }

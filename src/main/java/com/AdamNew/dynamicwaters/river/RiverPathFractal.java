@@ -116,6 +116,44 @@ public class RiverPathFractal
         this.maxX = x1;
         this.minY = y0;
         this.maxY = y1;
+        final int count = segments.length / 2 - 1;
+        final int groups = Math.max(0, (count + GROUP - 1) / GROUP);
+        this.groupBoxes = new double[groups * 4];
+        for (int g = 0; g < groups; g++) {
+            final int from = 2 * g * GROUP, to = Math.min(from + 2 * GROUP, segments.length - 2);
+            double gx0 = Double.MAX_VALUE, gx1 = -Double.MAX_VALUE, gy0 = Double.MAX_VALUE, gy1 = -Double.MAX_VALUE;
+            for (int i = from; i <= to; i += 2) {
+                gx0 = Math.min(gx0, segments[i]);
+                gx1 = Math.max(gx1, segments[i]);
+                gy0 = Math.min(gy0, segments[i + 1]);
+                gy1 = Math.max(gy1, segments[i + 1]);
+            }
+            groupBoxes[4 * g] = gx0;
+            groupBoxes[4 * g + 1] = gx1;
+            groupBoxes[4 * g + 2] = gy0;
+            groupBoxes[4 * g + 3] = gy1;
+        }
+    }
+
+    /**
+     * The segments in runs of GROUP, each run's box (min x, max x, min y, max y) - for the nearest segment to a point: a
+     * run whose box lies further off than the nearest found so far holds none nearer, and is passed over unread. The
+     * answer is the same as reading every segment, to the bit: see farther.
+     */
+    private static final int GROUP = 8;
+    private final double[] groupBoxes;
+
+    /**
+     * Whether no segment of run {@code g} can come nearer (x, y) than {@code min}, a squared distance: its box lies
+     * further off - by a millionth of a block more, so rounding in either reckoning cannot make it so.
+     */
+    private boolean farther(int g, double x, double y, double min)
+    {
+        final double[] b = groupBoxes;
+        final double dx = x < b[4 * g] ? b[4 * g] - x : (x > b[4 * g + 1] ? x - b[4 * g + 1] : 0.0);
+        final double dy = y < b[4 * g + 2] ? b[4 * g + 2] - y : (y > b[4 * g + 3] ? y - b[4 * g + 3] : 0.0);
+        final double lim = Math.sqrt(min) + 1.0E-6;
+        return dx * dx + dy * dy > lim * lim;
     }
 
     /**
@@ -147,6 +185,42 @@ public class RiverPathFractal
     {
         Preconditions.checkArgument(bisections >= 0 && bisections < MAX_BISECTIONS, "Bisections must be within [0, MAX_BISECTIONS)");
         return random;
+    }
+
+    /**
+     * The segments of the course no further than {@code limit} from (x, y): their starting indices into
+     * {@link #segments} (two to a point), in order, written to {@code out} - which must hold one for every segment -
+     * and how many. A run of segments whose box lies further off is passed over unread.
+     */
+    public int segmentsWithin(double x, double y, double limit, int[] out)
+    {
+        final double limitSq = limit * limit;
+        final double[] b = groupBoxes;
+        final int last = segments.length - 2;
+        int m = 0;
+        for (int g = 0, from = 0; from < last; g++, from += 2 * GROUP)
+        {
+            final double dx = x < b[4 * g] ? b[4 * g] - x : (x > b[4 * g + 1] ? x - b[4 * g + 1] : 0.0);
+            final double dy = y < b[4 * g + 2] ? b[4 * g + 2] - y : (y > b[4 * g + 3] ? y - b[4 * g + 3] : 0.0);
+            if (dx * dx + dy * dy > limitSq) continue;
+            final int to = Math.min(from + 2 * GROUP, last);
+            for (int i = from; i < to; i += 2)
+            {
+                if (RiverMathUtils.distancePointToLineSq(segments[i], segments[i + 1], segments[i + 2], segments[i + 3], x, y) <= limitSq)
+                {
+                    out[m++] = i;
+                }
+            }
+        }
+        return m;
+    }
+
+    /** The distance from the box [x0, x1] x [y0, y1] to the box around the path's points; 0 where they meet. */
+    public double boxGap(double x0, double x1, double y0, double y1)
+    {
+        final double gx = Math.max(0.0, Math.max(minX - x1, x0 - maxX));
+        final double gy = Math.max(0.0, Math.max(minY - y1, y0 - maxY));
+        return Math.sqrt(gx * gx + gy * gy);
     }
 
     /** Square of the distance from (x, y) to the box around the path's points; 0 inside it. */
@@ -182,12 +256,18 @@ public class RiverPathFractal
     public double intersectDistance(double x, double y)
     {
         double min = Double.MAX_VALUE;
-        for (int i = 0; i < segments.length - 2; i += 2)
+        final int last = segments.length - 2;
+        for (int g = 0, from = 0; from < last; g++, from += 2 * GROUP)
         {
-            double d = RiverMathUtils.distancePointToLineSq(segments[i], segments[i + 1], segments[i + 2], segments[i + 3], x, y);
-            if (d < min)
+            if (farther(g, x, y, min)) continue;
+            final int to = Math.min(from + 2 * GROUP, last);
+            for (int i = from; i < to; i += 2)
             {
-                min = d;
+                double d = RiverMathUtils.distancePointToLineSq(segments[i], segments[i + 1], segments[i + 2], segments[i + 3], x, y);
+                if (d < min)
+                {
+                    min = d;
+                }
             }
         }
         return min;
@@ -201,13 +281,19 @@ public class RiverPathFractal
     {
         double min = Double.MAX_VALUE;
         int minIndex = -1;
-        for (int i = 0; i < segments.length - 2; i += 2)
+        final int last = segments.length - 2;
+        for (int g = 0, from = 0; from < last; g++, from += 2 * GROUP)
         {
-            double d = RiverMathUtils.distancePointToLineSq(segments[i], segments[i + 1], segments[i + 2], segments[i + 3], x, y);
-            if (d < min)
+            if (farther(g, x, y, min)) continue;
+            final int to = Math.min(from + 2 * GROUP, last);
+            for (int i = from; i < to; i += 2)
             {
-                min = d;
-                minIndex = i;
+                double d = RiverMathUtils.distancePointToLineSq(segments[i], segments[i + 1], segments[i + 2], segments[i + 3], x, y);
+                if (d < min)
+                {
+                    min = d;
+                    minIndex = i;
+                }
             }
         }
         if (minIndex >= 0)

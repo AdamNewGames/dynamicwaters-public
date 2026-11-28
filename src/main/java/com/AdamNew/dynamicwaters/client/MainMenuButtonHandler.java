@@ -27,6 +27,7 @@ public class MainMenuButtonHandler {
     public static void onScreenInit(Screen screen, List<? extends net.minecraft.client.gui.components.events.GuiEventListener> listeners,
             Consumer<AbstractWidget> add) {
         if (screen instanceof TitleScreen) {
+            com.AdamNew.dynamicwaters.client.gui.PresetQuestionScreen.askOn(screen);
             if (com.AdamNew.dynamicwaters.Config.SHOW_MAIN_MENU_BUTTON.get()) {
                 int targetX = screen.width / 2 + 104;
                 int targetY = screen.height / 4 + 48 + 24 * 2;

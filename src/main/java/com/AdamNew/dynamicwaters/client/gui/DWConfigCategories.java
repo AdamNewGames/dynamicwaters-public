@@ -1,6 +1,7 @@
 package com.AdamNew.dynamicwaters.client.gui;
 
 import com.AdamNew.dynamicwaters.Config;
+import com.AdamNew.dynamicwaters.TerrainPreset;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -26,11 +27,16 @@ public final class DWConfigCategories {
         }
     }
 
+    public static final String PRESETS = "presets";
+
     private DWConfigCategories() {
     }
 
     public static List<Category> all() {
         return List.of(
+                new Category(PRESETS, List.of(), DWConfigCategories::presetsStatus,
+                        net.minecraft.world.item.Items.MAP, () -> true),
+
                 new Category("lowlandTunnels", List.of(
                         new Option(Config.NORMAL_RIVER_TUNNELS, "normalRiverTunnels", true),
                         new Option(Config.NORMAL_RIVER_CANYON_HEIGHT, "normalRiverCanyonHeight", true),
@@ -71,6 +77,7 @@ public final class DWConfigCategories {
                         new Option(Config.LOWLAND_TUNNEL_ABOVE, "lowlandTunnelAbove", true),
                         new Option(Config.LOWLAND_RIVER_WIDTH, "lowlandRiverWidth", true),
                         new Option(Config.LOWLAND_RIVER_DEPTH, "lowlandRiverDepth", true),
+                        new Option(Config.LOWLAND_RIVER_LENGTH, "lowlandRiverLength", true),
                         new Option(Config.DELTA_INLAND_REACH, "deltaInlandReach", true),
                         new Option(Config.RIVER_SPLITS, "riverSplits", true),
                         new Option(Config.OXBOW_LAKES, "oxbowLakes", true),
@@ -85,11 +92,15 @@ public final class DWConfigCategories {
 
                 new Category("mountainRivers", List.of(
                         new Option(Config.ENABLE_watersheds, "enableWatersheds", true),
+                        new Option(Config.MOUNTAIN_RIVER_SYSTEMS, "mountainRiverSystems", true),
+                        new Option(Config.MOUNTAIN_RIVER_MIN_LENGTH, "mountainRiverMinLength", true),
+                        new Option(Config.MOUNTAIN_RIVERS_INLAND, "mountainRiversInland", true),
                         new Option(Config.MOUNTAIN_RIVER_DENSITY, "mountainRiverDensity", true),
                         new Option(Config.MOUNTAIN_RIVER_WIDTH, "mountainRiverWidth", true),
                         new Option(Config.MOUNTAIN_RIVER_DEPTH, "mountainRiverDepth", true),
                         new Option(Config.MOUNTAIN_RIVER_WATERFALLS, "mountainRiverWaterfalls", true),
                         new Option(Config.WATERFALL_CAVES, "waterfallCaves", true),
+                        new Option(Config.MOUNTAIN_RIVER_ISLANDS, "mountainRiverIslands", true),
                         new Option(Config.MOUNTAIN_RIVER_ICE, "mountainRiverIce", false),
                         new Option(Config.MOUNTAIN_RIVER_BIOME, "mountainRiverBiome", true)),
                         () -> Config.ENABLE_watersheds.get()
@@ -102,8 +113,13 @@ public final class DWConfigCategories {
 
                 new Category("lakes", List.of(
                         new Option(Config.ENABLE_MOUNTAIN_LAKES, "enableMountainLakes", true),
+                        new Option(Config.LAKE_DENSITY, "lakeDensity", true),
                         new Option(Config.LAKE_BIOME, "lakeBiome", true)),
-                        () -> Config.ENABLE_MOUNTAIN_LAKES.get() ? on() : off(),
+                        () -> Config.ENABLE_MOUNTAIN_LAKES.get()
+                                ? Component.empty().append(on())
+                                        .append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
+                                        .append(enumStatusShort("DensityLevel", Config.LAKE_DENSITY.get()))
+                                : off(),
                         net.minecraft.world.item.Items.LILY_PAD,
                         () -> Config.ENABLE_MOUNTAIN_LAKES.get()),
 
@@ -143,29 +159,95 @@ public final class DWConfigCategories {
 
                 new Category("visuals", List.of(
                         new Option(Config.ENABLE_RIVER_VISUAL_FLOW, "enableRiverVisualFlow", false),
-                        new Option(Config.ENABLE_RIVER_FOAM, "enableRiverFoam", false),
-                        new Option(Config.ENABLE_RIVER_MIST, "enableRiverMist", false),
                         new Option(Config.RIVER_WATER_COLOR, "riverWaterColor", false),
                         new Option(Config.BUILT_IN_WATER_COLORS, "builtInWaterColors", false),
                         new Option(Config.MUDDY_RAIN_RIVERS, "muddyRainRivers", false),
+                        new Option(Config.CLEAR_RIVER_WATER, "clearRiverWater", false),
                         new Option(Config.RIVER_ICE_FLOES, "riverIceFloes", false),
                         new Option(Config.SEASONAL_ICE_FLOES, "seasonalIceFloes", false),
-                        new Option(Config.CLEAR_RIVER_WATER, "clearRiverWater", false),
-                        new Option(Config.RIVER_PARTICLE_DENSITY, "riverParticleDensity", false),
-                        new Option(Config.OLD_RIVER_PARTICLES, "oldRiverParticles", false),
-                        new Option(Config.ENABLE_RIVER_SOUND, "enableRiverSound", false),
-                        new Option(Config.CUSTOM_MAIN_MENU_PANORAMA, "customMainMenuPanorama", false),
-                        new Option(Config.SHOW_MAIN_MENU_BUTTON, "showMainMenuButton", false)),
+                        new Option(Config.SPRING_THAW, "springThaw", false)),
                         () -> Config.ENABLE_RIVER_VISUAL_FLOW.get() ? on() : off(),
                         net.minecraft.world.item.Items.PAINTING,
                         () -> Config.ENABLE_RIVER_VISUAL_FLOW.get()),
 
+                new Category("particles", List.of(
+                        new Option(Config.ENABLE_RIVER_FOAM, "enableRiverFoam", false),
+                        new Option(Config.RIVER_FOAM_AMOUNT, "riverFoamAmount", false),
+                        new Option(Config.ENABLE_RIVER_MIST, "enableRiverMist", false),
+                        new Option(Config.RIVER_MIST_AMOUNT, "riverMistAmount", false),
+                        new Option(Config.RIVER_BANK_SPRAY, "riverBankSpray", false),
+                        new Option(Config.OLD_RIVER_PARTICLES, "oldRiverParticles", false)),
+                        DWConfigCategories::particlesStatus,
+                        net.minecraft.world.item.Items.GLOWSTONE_DUST,
+                        () -> Config.ENABLE_RIVER_FOAM.get() || Config.ENABLE_RIVER_MIST.get()),
+
+                new Category("sounds", List.of(
+                        new Option(Config.ENABLE_RIVER_SOUND, "enableRiverSound", false),
+                        new Option(Config.RIVER_SOUND_VOLUME, "riverSoundVolume", false)),
+                        () -> Config.ENABLE_RIVER_SOUND.get()
+                                ? Component.empty().append(on())
+                                        .append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
+                                        .append(Component.literal(Config.RIVER_SOUND_VOLUME.get() + "%").withStyle(ChatFormatting.AQUA))
+                                : off(),
+                        net.minecraft.world.item.Items.JUKEBOX,
+                        () -> Config.ENABLE_RIVER_SOUND.get()),
+
+                new Category("performance", List.of(
+                        new Option(Config.MOUNTAIN_RIVER_REACH, "mountainRiverReach", true),
+                        new Option(Config.DISTANT_HORIZONS_RIVERS, "distantHorizonsRivers", false),
+                        new Option(Config.DISABLE_TECTONIC_UNDERGROUND_RIVERS, "disableTectonicUndergroundRivers", true)),
+                        () -> enumStatusShort("RiverReach", Config.MOUNTAIN_RIVER_REACH.get()),
+                        net.minecraft.world.item.Items.CLOCK,
+                        () -> true),
+
                 new Category("general", List.of(
                         new Option(Config.SHOW_WELCOME_MESSAGE, "showWelcomeMessage", false),
-                        new Option(Config.DISABLE_TECTONIC_UNDERGROUND_RIVERS, "disableTectonicUndergroundRivers", true)),
+                        new Option(Config.PRESET_QUESTION, "presetQuestion", false),
+                        new Option(Config.CUSTOM_MAIN_MENU_PANORAMA, "customMainMenuPanorama", false),
+                        new Option(Config.SHOW_MAIN_MENU_BUTTON, "showMainMenuButton", false)),
                         () -> Component.empty(),
                         net.minecraft.world.item.Items.COMPASS,
                         () -> true));
+    }
+
+    static Component presetName(TerrainPreset preset) {
+        return Component.translatable("dynamicwaters.gui.presets." + preset.name());
+    }
+
+    private static Component presetsStatus() {
+        final net.minecraft.network.chat.MutableComponent out = Component.empty();
+        for (TerrainPreset.Group group : TerrainPreset.Group.values()) {
+            if (group.ordinal() > 0) out.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY));
+            final TerrainPreset current = TerrainPreset.current(group);
+            out.append((current != null ? presetName(current).copy() : Component.translatable("dynamicwaters.gui.presets.own"))
+                    .withStyle(ChatFormatting.AQUA));
+        }
+        return out;
+    }
+
+    static Component presetChanges(TerrainPreset preset) {
+        final net.minecraft.network.chat.MutableComponent out = Component.empty();
+        for (TerrainPreset.Setting<?> s : preset.settings) {
+            final String enumName = s.to().getDeclaringClass().getSimpleName();
+            final Component label = Component.translatable("dynamicwaters.configuration." + s.key());
+            if (!out.getSiblings().isEmpty()) out.append("\n");
+            out.append(Component.literal("• ").append(label).append(": ").withStyle(ChatFormatting.GRAY));
+            if (!s.set()) {
+                out.append(enumStatusShort(enumName, s.value().get()).copy().withStyle(ChatFormatting.GRAY))
+                        .append(Component.literal(" → ").withStyle(ChatFormatting.GRAY));
+            }
+            out.append(enumStatusShort(enumName, s.to()));
+        }
+        return out;
+    }
+
+    private static Component particlesStatus() {
+        final boolean foam = Config.ENABLE_RIVER_FOAM.get(), mist = Config.ENABLE_RIVER_MIST.get();
+        if (!foam && !mist) return off();
+        final int amount = foam ? Config.RIVER_FOAM_AMOUNT.get() : Config.RIVER_MIST_AMOUNT.get();
+        return Component.empty().append(on())
+                .append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
+                .append(Component.literal(amount + "%").withStyle(ChatFormatting.AQUA));
     }
 
     private static Component watersideStatus() {

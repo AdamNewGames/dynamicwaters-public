@@ -24,6 +24,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class NoiseChunkGeneratorMixin {
     private static final ThreadLocal<int[][]> ORIGINAL_HEIGHT_CACHE = ThreadLocal.withInitial(() -> new int[16][16]);
 
+    private static final ThreadLocal<HydrologyManager.RiverCarving[]> SURFACE_CARVINGS = new ThreadLocal<>();
+
+    private static final boolean LAB_CARVE_CHECK = Boolean.getBoolean("dynamicwaters.labCarveCheck");
+
     @org.spongepowered.asm.mixin.Unique
     private static final int[] DYNAMICWATERS$SIDE_X = {1, -1, 0, 0};
     @org.spongepowered.asm.mixin.Unique
@@ -192,9 +196,27 @@ public class NoiseChunkGeneratorMixin {
 
         @SuppressWarnings("unchecked")
         final Holder<Biome>[] columnBiomes = new Holder[256];
+
+        final float[] openingSamples = HydrologyManager.caveOpeningSamples(startX, startZ,
+                (net.minecraft.world.level.chunk.ChunkGenerator) (Object) this, random);
+
+        final int[] noiseGround = chunk.getAllReferences().isEmpty()
+                && net.minecraft.world.level.levelgen.blending.Blender.of(level) == net.minecraft.world.level.levelgen.blending.Blender.empty()
+                ? new int[256] : null;
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 int originalY = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z);
+                if (noiseGround != null) noiseGround[x + z * 16] = originalY;
+
+                final int opening = HydrologyManager.caveOpeningFloor(startX + x, startZ + z, originalY, seaLevel,
+                        startX, startZ, openingSamples);
+                if (opening > originalY && HydrologyManager.nearModWater(startX + x, startZ + z,
+                        (net.minecraft.world.level.chunk.ChunkGenerator) (Object) this, chunk, random)) {
+                    final int was = originalY;
+                    originalY = HydrologyManager.fillHollow(chunk, startX + x, startZ + z, was, opening, poolGround,
+                            protectedBlocksMap[x + z * 16], minH);
+                    if (originalY != was) com.AdamNew.dynamicwaters.terrain.WatershedStats.caveOpeningsFilled.increment();
+                }
 
                 net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biomeHolder = chunk.getNoiseBiome(x >> 2, originalY >> 2, z >> 2);
 
@@ -211,6 +233,7 @@ public class NoiseChunkGeneratorMixin {
             }
         }
         com.AdamNew.dynamicwaters.LakeHollows.setChunkGround(startX, startZ, preCarve);
+        HydrologyManager.rememberNoiseGround(chunkPos.toLong(), noiseGround);
 
         final HydrologyManager.RiverCarving[] carvings = new HydrologyManager.RiverCarving[256];
         for (int i = 0; i < 256; i++) {
@@ -290,6 +313,8 @@ public class NoiseChunkGeneratorMixin {
                     protectedBlocksMap[i], minH);
         }
 
+        final HydrologyManager.RiverCarving[] laidCarvings = new HydrologyManager.RiverCarving[256];
+
         final int[] ownWater = new int[256];
         java.util.Arrays.fill(ownWater, Integer.MIN_VALUE);
         for (int x = 0; x < 16; x++) {
@@ -305,6 +330,7 @@ public class NoiseChunkGeneratorMixin {
 
                 HydrologyManager.RiverCarving carving = !refilled && carvings[x + z * 16] != null ? carvings[x + z * 16]
                         : HydrologyManager.calculateRiverCarving(worldX, worldZ, originalY, seaLevel, ((net.minecraft.world.level.chunk.ChunkGenerator)(Object)this), chunk, random);
+                laidCarvings[x + z * 16] = carving;
                 int targetY = carving.targetY;
                 int cavernRoofY = carving.cavernRoofY;
                 int carveTopY = Math.min(originalY, cavernRoofY);
@@ -454,6 +480,17 @@ public class NoiseChunkGeneratorMixin {
                         }
                     }
 
+                    if (targetY < originalY && carveTopY >= originalY) {
+                        for (int y = Math.max(originalY, seaLevel - 1) + 1; y < level.getMaxBuildHeight(); y++) {
+                            if (y >= minH && protectedBlocks.get(y - minH)) break;
+                            final BlockPos above = new BlockPos(startX + x, y, startZ + z);
+                            if (!chunk.getBlockState(above).is(Blocks.WATER)) break;
+                            chunk.setBlockState(above, Blocks.AIR.defaultBlockState(), false);
+                        }
+                    }
+
+                    HydrologyManager.carveUnder(chunk, startX + x, startZ + z, carving, protectedBlocks, minH);
+
                     if (targetY > originalY + 4 && !carving.isWatershed) {
                         continue;
                     } else if (targetY > originalY && !carving.isWatershed) {
@@ -517,6 +554,7 @@ public class NoiseChunkGeneratorMixin {
                 }
             }
         }
+        HydrologyManager.rememberSurfaceCarvings(chunkPos.toLong(), laidCarvings);
         HydrologyManager.lowerPonds(chunk, startX, startZ, ownWater, protectedBlocksMap, minH,
                 (net.minecraft.world.level.chunk.ChunkGenerator) (Object) this, random);
         com.AdamNew.dynamicwaters.LakeHollows.clearChunkGround();
@@ -533,12 +571,21 @@ public class NoiseChunkGeneratorMixin {
             int[][] heights = ORIGINAL_HEIGHT_CACHE.get();
 
             final int[] pre = HydrologyManager.takePreCarveHeights(chunk.getPos().toLong());
+            final HydrologyManager.RiverCarving[] surface = HydrologyManager.takeSurfaceCarvings(chunk.getPos().toLong());
+            SURFACE_CARVINGS.set(pre != null ? surface : null);
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
                     heights[x][z] = pre != null ? pre[x + z * 16] : chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z);
                 }
             }
+
+            HydrologyManager.layingChunk(chunk.getPos().x, chunk.getPos().z);
         }
+    }
+
+    @Inject(method = "applyCarvers", at = @At("RETURN"))
+    private void dynamicwaters$carversLaid(WorldGenRegion level, long seed, RandomState randomState, net.minecraft.world.level.biome.BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunk, net.minecraft.world.level.levelgen.GenerationStep.Carving step, CallbackInfo ci) {
+        HydrologyManager.laidChunk(chunk.getPos().x, chunk.getPos().z, false);
     }
 
     @Inject(method = "applyCarvers", at = @At("RETURN"))
@@ -571,16 +618,21 @@ public class NoiseChunkGeneratorMixin {
             final int[] repairGround = new int[256];
             for (int i = 0; i < 256; i++) repairGround[i] = preHeights[i & 15][i >> 4];
             com.AdamNew.dynamicwaters.LakeHollows.setChunkGround(startX, startZ, repairGround);
-            for (int x = 0; x < 16; x++) {
+
+            final boolean repairsNone = HydrologyManager.repairsNoneInChunk(startX, startZ,
+                    (net.minecraft.world.level.chunk.ChunkGenerator) (Object) this, chunk, randomState);
+            com.AdamNew.dynamicwaters.terrain.WatershedStats.repairChunks.increment();
+            if (repairsNone) com.AdamNew.dynamicwaters.terrain.WatershedStats.repairChunksSkipped.increment();
+            for (int x = 0; x < 16 && !repairsNone; x++) {
                 for (int z = 0; z < 16; z++) {
                     double worldX = startX + x;
                     double worldZ = startZ + z;
 
                     net.minecraft.world.level.chunk.ChunkGenerator generator = ((net.minecraft.world.level.chunk.ChunkGenerator)(Object)this);
-                    boolean inRiver = HydrologyManager.repairsColumn(worldX, worldZ, generator, chunk, randomState);
 
                     com.AdamNew.dynamicwaters.river.RiverContext macroInfo =
                         com.AdamNew.dynamicwaters.MainRivers.findNearest(worldX, worldZ, generator, chunk, randomState);
+                    boolean inRiver = HydrologyManager.repairsColumn(worldX, worldZ, generator, chunk, randomState, macroInfo);
                     final double macroWidth = macroInfo != null ? Math.sqrt(macroInfo.widthSq()) : 0.0;
 
                     boolean skinOnly = false;
@@ -599,7 +651,23 @@ public class NoiseChunkGeneratorMixin {
                         continue;
                     }
 
-                    HydrologyManager.RiverCarving carving = HydrologyManager.calculateRiverCarving(worldX, worldZ, originalY, seaLevel, ((net.minecraft.world.level.chunk.ChunkGenerator)(Object)this), chunk, randomState);
+                    final HydrologyManager.RiverCarving[] laid = SURFACE_CARVINGS.get();
+                    HydrologyManager.RiverCarving carving = laid != null ? laid[x + z * 16] : null;
+                    if (carving == null) {
+                        carving = HydrologyManager.calculateRiverCarving(worldX, worldZ, originalY, seaLevel, ((net.minecraft.world.level.chunk.ChunkGenerator)(Object)this), chunk, randomState);
+                    } else {
+                        com.AdamNew.dynamicwaters.terrain.WatershedStats.carvingsReused.increment();
+                        if (LAB_CARVE_CHECK) {
+                            final HydrologyManager.RiverCarving fresh = HydrologyManager.calculateRiverCarving(worldX, worldZ, originalY,
+                                    seaLevel, ((net.minecraft.world.level.chunk.ChunkGenerator) (Object) this), chunk, randomState);
+                            com.AdamNew.dynamicwaters.terrain.WatershedStats.carvingsChecked.increment();
+                            if (!HydrologyManager.sameCarving(carving, fresh)) {
+                                com.AdamNew.dynamicwaters.terrain.WatershedStats.carvingsDiffering.increment();
+                                com.mojang.logging.LogUtils.getLogger().info("[labCarveCheck] differs at {} {} ground {}",
+                                        startX + x, startZ + z, originalY);
+                            }
+                        }
+                    }
                     HydrologyManager.labCarveDump(startX + x, startZ + z, originalY, carving,
                             ((net.minecraft.world.level.chunk.ChunkGenerator)(Object)this), chunk, randomState);
                     int targetY = carving.modifies ? carving.targetY : originalY;
@@ -754,6 +822,8 @@ public class NoiseChunkGeneratorMixin {
                             chunk.setBlockState(pos, Blocks.AIR.defaultBlockState(), false);
                         }
                     }
+
+                    HydrologyManager.carveUnder(chunk, startX + x, startZ + z, carving, protectedBlocks2, minH);
                 }
             }
 

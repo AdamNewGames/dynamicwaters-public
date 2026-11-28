@@ -43,3 +43,15 @@ those licences. The list is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 The foam and mist on rivers and waterfalls were inspired by the water effects of
 [Dynamic Surroundings](https://github.com/OreCruncher/DynamicSurroundingsFabric). Their textures are my own, made
 for Dynamic Waters with some help, and nothing in them is taken from Dynamic Surroundings.
+
+## Sounds
+
+The sounds of running water are taken from [Pixabay](https://pixabay.com/sound-effects/). The credits are in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Support
+
+If you enjoy my work, you can support me a little on Ko-fi. It helps keep me motivated to continue developing and
+improving my projects.
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/K1V02B47JS)

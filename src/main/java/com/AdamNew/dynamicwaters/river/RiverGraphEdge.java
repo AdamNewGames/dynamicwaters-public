@@ -102,6 +102,8 @@ public final class RiverGraphEdge
 
     private boolean sourceEdge;
     private @Nullable RiverGraphEdge drainEdge;
+    /** See headEdge; set with the network's links (RiverNetworkBuilder.annotateNetwork). */
+    @Nullable RiverGraphEdge head;
 
     public RiverGraphEdge(RiverInstance.Edge edge, RandomSource random)
     {
@@ -200,6 +202,26 @@ public final class RiverGraphEdge
     public boolean sourceEdge()
     {
         return sourceEdge;
+    }
+
+    /**
+     * The headwater whose source vertex this edge's water tapers from (HydrologyManager.HEAD_TAPER), or {@code null}:
+     * a head is its own, and an edge below a short head, its source vertex within HydrologyManager.headReach of the
+     * head's, is that head's - the farthest one's, below two that meet - so the taper runs on over the vertex between
+     * them. Tapered within its own edge alone, a head shorter than the taper ended where the next edge began at its
+     * full width: a round end as wide as the river. An edge from the network packet has it from the packet (taperFrom).
+     */
+    @Nullable
+    public RiverGraphEdge headEdge()
+    {
+        if (head != null) return head;
+        return sourceEdge ? null : this;
+    }
+
+    /** See headEdge: for an edge from the network packet, the head it tapers from. */
+    public void taperFrom(RiverGraphEdge head)
+    {
+        this.head = head;
     }
 
     public RiverInstance.Vertex drain()
@@ -324,6 +346,7 @@ public final class RiverGraphEdge
     {
         this.drainEdge = null;
         this.sourceEdge = false;
+        this.head = null;
         this.width = MIN_WIDTH;
     }
 

@@ -1,12 +1,34 @@
 {
-  "river_flow": {
-    "category": "ambient",
-    "subtitle": "dynamicwaters.subtitle.river_flow",
-    "sounds": [
-      {
-        "name": "dynamicwaters:river_flow",
-        "stream": true
-      }
-    ]
+  "waterfall": {
+    "subtitle": "dynamicwaters.subtitle.waterfall",
+    "sounds": [{"name": "dynamicwaters:waterfall", "attenuation_distance": 48}]
+  },
+  "small_fall": {
+    "subtitle": "dynamicwaters.subtitle.small_fall",
+    "sounds": [{"name": "dynamicwaters:small_fall", "attenuation_distance": 24}]
+  },
+  "stream1": {
+    "subtitle": "dynamicwaters.subtitle.stream",
+    "sounds": [{"name": "dynamicwaters:stream1", "attenuation_distance": 20}]
+  },
+  "stream2": {
+    "subtitle": "dynamicwaters.subtitle.stream",
+    "sounds": [{"name": "dynamicwaters:stream2", "attenuation_distance": 20}]
+  },
+  "stream3": {
+    "subtitle": "dynamicwaters.subtitle.stream",
+    "sounds": [{"name": "dynamicwaters:stream3", "attenuation_distance": 20}]
+  },
+  "river1": {
+    "subtitle": "dynamicwaters.subtitle.river",
+    "sounds": [{"name": "dynamicwaters:river1", "attenuation_distance": 32}]
+  },
+  "river2": {
+    "subtitle": "dynamicwaters.subtitle.river",
+    "sounds": [{"name": "dynamicwaters:river2", "attenuation_distance": 32}]
+  },
+  "river3": {
+    "subtitle": "dynamicwaters.subtitle.river",
+    "sounds": [{"name": "dynamicwaters:river3", "attenuation_distance": 32}]
   }
 }

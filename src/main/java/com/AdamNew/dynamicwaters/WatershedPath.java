@@ -103,6 +103,8 @@ public class WatershedPath {
 
     volatile WatershedPath mouthInto;
 
+    volatile double[] isles;
+
     public WatershedPath(int nodeCount, int validNodeCount, boolean hitMainRiver, double[] segmentsX,
             double[] segmentsZ, int[] segmentsY, int[] segmentsTerrainY, double[] segmentWidths) {
         this.nodeCount = nodeCount;

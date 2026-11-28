@@ -4,7 +4,6 @@ import com.AdamNew.dynamicwaters.platform.Platform;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,27 +35,27 @@ public final class ValkyrienCompat {
     private static boolean listening;
 
     private static Object eventSource;
-    private static Method onEvent;
 
+    private static MethodHandle onEvent;
     private static MethodHandle inShipyard;
     private static MethodHandle shipManagingBlock;
     private static MethodHandle shipManagingEntity;
     private static MethodHandle positionToWorld;
     private static MethodHandle shipWorld;
     private static MethodHandle dimensionId;
-    private static Method loadedShips;
-    private static Method shipId;
-    private static Method shipDimension;
-    private static Method shipTransform;
-    private static Method positionInWorld;
-    private static Method worldBox;
-    private static Method boxMinY;
-    private static Method shipVelocity;
-    private static Method eventWorld;
-    private static Method physDimension;
-    private static Method physShipById;
-    private static Method physMass;
-    private static Method physForce;
+    private static MethodHandle loadedShips;
+    private static MethodHandle shipId;
+    private static MethodHandle shipDimension;
+    private static MethodHandle shipTransform;
+    private static MethodHandle positionInWorld;
+    private static MethodHandle worldBox;
+    private static MethodHandle boxMinY;
+    private static MethodHandle shipVelocity;
+    private static MethodHandle eventWorld;
+    private static MethodHandle physDimension;
+    private static MethodHandle physShipById;
+    private static MethodHandle physMass;
+    private static MethodHandle physForce;
 
     private ValkyrienCompat() {
     }
@@ -79,8 +78,11 @@ public final class ValkyrienCompat {
                 final Class<?> transform = Class.forName("org.valkyrienskies.core.api.ships.properties.ShipTransform");
                 final Class<?> coreApi = Class.forName("org.valkyrienskies.core.api.VsCoreApi");
                 final Class<?> listenable = Class.forName("org.valkyrienskies.core.api.event.ListenableEvent");
+                final Class<?> listener = Class.forName("org.valkyrienskies.core.api.event.RegisteredListener");
+                final Class<?> shipData = Class.forName("org.valkyrienskies.core.api.ships.QueryableShipData");
+                final Class<?> box = Class.forName("org.joml.primitives.AABBdc");
 
-                final MethodHandles.Lookup lookup = MethodHandles.lookup();
+                final MethodHandles.Lookup lookup = MethodHandles.publicLookup();
                 inShipyard = lookup.findStatic(api, "isBlockInShipyard",
                         MethodType.methodType(boolean.class, Level.class, int.class, int.class, int.class));
                 shipManagingBlock = lookup.findStatic(api, "getShipManagingBlock", MethodType.methodType(ship, Level.class, BlockPos.class))
@@ -92,23 +94,23 @@ public final class ValkyrienCompat {
                 shipWorld = lookup.findStatic(api, "getShipWorld", MethodType.methodType(serverWorld, MinecraftServer.class))
                         .asType(MethodType.methodType(Object.class, MinecraftServer.class));
                 dimensionId = lookup.findStatic(api, "getDimensionId", MethodType.methodType(String.class, Level.class));
-                loadedShips = serverWorld.getMethod("getLoadedShips");
-                shipId = ship.getMethod("getId");
-                shipDimension = ship.getMethod("getChunkClaimDimension");
-                shipTransform = ship.getMethod("getTransform");
-                positionInWorld = transform.getMethod("getPositionInWorld");
-                worldBox = ship.getMethod("getWorldAABB");
-                boxMinY = Class.forName("org.joml.primitives.AABBdc").getMethod("minY");
-                shipVelocity = ship.getMethod("getVelocity");
-                eventWorld = physTick.getMethod("getWorld");
-                physDimension = physLevel.getMethod("getDimension");
-                physShipById = physLevel.getMethod("getShipById", long.class);
-                physMass = physShip.getMethod("getMass");
-                physForce = physShip.getMethod("applyInvariantForce", Vector3dc.class);
+                loadedShips = lookup.findVirtual(serverWorld, "getLoadedShips", MethodType.methodType(shipData));
+                shipId = lookup.findVirtual(ship, "getId", MethodType.methodType(long.class));
+                shipDimension = lookup.findVirtual(ship, "getChunkClaimDimension", MethodType.methodType(String.class));
+                shipTransform = lookup.findVirtual(ship, "getTransform", MethodType.methodType(transform));
+                positionInWorld = lookup.findVirtual(transform, "getPositionInWorld", MethodType.methodType(Vector3dc.class));
+                worldBox = lookup.findVirtual(ship, "getWorldAABB", MethodType.methodType(box));
+                boxMinY = lookup.findVirtual(box, "minY", MethodType.methodType(double.class));
+                shipVelocity = lookup.findVirtual(ship, "getVelocity", MethodType.methodType(Vector3dc.class));
+                eventWorld = lookup.findVirtual(physTick, "getWorld", MethodType.methodType(physLevel));
+                physDimension = lookup.findVirtual(physLevel, "getDimension", MethodType.methodType(String.class));
+                physShipById = lookup.findVirtual(physLevel, "getShipById", MethodType.methodType(physShip, long.class));
+                physMass = lookup.findVirtual(physShip, "getMass", MethodType.methodType(double.class));
+                physForce = lookup.findVirtual(physShip, "applyInvariantForce", MethodType.methodType(void.class, Vector3dc.class));
                 final Object vsApi = lookup.findStatic(api, "api",
                         MethodType.methodType(Class.forName("org.valkyrienskies.mod.api.VsApi"))).asType(MethodType.methodType(Object.class)).invokeExact();
-                eventSource = coreApi.getMethod("getPhysTickEvent").invoke(vsApi);
-                onEvent = listenable.getMethod("on", Consumer.class);
+                eventSource = lookup.findVirtual(coreApi, "getPhysTickEvent", MethodType.methodType(listenable)).invoke(vsApi);
+                onEvent = lookup.findVirtual(listenable, "on", MethodType.methodType(listener, Consumer.class));
                 ready = true;
                 LOGGER.info("Valkyrien Skies found: ships are carried by the rivers");
             }

@@ -1,5 +1,6 @@
 package com.AdamNew.dynamicwaters.client.gui;
 
+import com.AdamNew.dynamicwaters.TerrainPreset;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -68,6 +69,14 @@ public class DWConfigScreen extends DWScreen {
         if (lastCategory < 0 || lastCategory >= categories.size()) lastCategory = 0;
     }
 
+    public static DWConfigScreen onPresets(Screen lastScreen) {
+        final DWConfigScreen screen = new DWConfigScreen(lastScreen);
+        for (int i = 0; i < screen.categories.size(); i++) {
+            if (screen.categories.get(i).id().equals(DWConfigCategories.PRESETS)) lastCategory = i;
+        }
+        return screen;
+    }
+
     private DWConfigCategories.Category category() {
         return categories.get(lastCategory);
     }
@@ -108,8 +117,10 @@ public class DWConfigScreen extends DWScreen {
         addRenderableWidget(search);
 
         final int n = categories.size();
-        final int sideGap = roomy ? SIDE_GAP : 3;
-        final int bh = Mth.clamp((bottom - top - sideGap * (n - 1)) / n, 14, 22);
+
+        int sideGap = roomy ? SIDE_GAP : 3;
+        while (sideGap > 1 && (bottom - top - sideGap * (n - 1)) / n < 14) sideGap--;
+        final int bh = Mth.clamp((bottom - top - sideGap * (n - 1)) / n, 12, 22);
         for (int i = 0; i < n; i++) {
             addRenderableWidget(new CategoryButton(panelX, top + i * (bh + sideGap), sideW, bh, i));
         }
@@ -146,10 +157,25 @@ public class DWConfigScreen extends DWScreen {
         final List<Row> rows = new ArrayList<>();
         final String q = query.trim().toLowerCase(Locale.ROOT);
         if (q.isEmpty()) {
+            if (category().id().equals(DWConfigCategories.PRESETS)) {
+                final TerrainPreset first = TerrainPreset.recommended();
+                for (TerrainPreset.Group group : TerrainPreset.Group.values()) {
+                    rows.add(new HeadingRow(Component.translatable("dynamicwaters.gui.presets.group." + group.name())));
+                    if (first != null && first.group == group) rows.add(new PresetRow(first, null));
+                    for (TerrainPreset p : TerrainPreset.values()) {
+                        if (p.group == group && p != first) rows.add(new PresetRow(p, null));
+                    }
+                }
+            }
             for (DWConfigCategories.Option o : category().options()) addRows(rows, o, null);
         } else {
             for (DWConfigCategories.Category c : categories) {
                 final boolean all = c.title().getString().toLowerCase(Locale.ROOT).contains(q);
+                if (c.id().equals(DWConfigCategories.PRESETS)) {
+                    for (TerrainPreset p : TerrainPreset.values()) {
+                        if (all || describe(p).getString().toLowerCase(Locale.ROOT).contains(q)) rows.add(new PresetRow(p, c));
+                    }
+                }
                 for (DWConfigCategories.Option o : c.options()) {
                     if (all || matches(o, q)) addRows(rows, o, c);
                 }
@@ -178,6 +204,8 @@ public class DWConfigScreen extends DWScreen {
                     () -> new com.AdamNew.dynamicwaters.client.gui.shore.RiverbankRulesScreen(this), from));
             case "builtInWaterColors" -> rows.add(new EditorRow("dynamicwaters.gui.waterColors",
                     () -> new com.AdamNew.dynamicwaters.client.gui.water.WaterColorsScreen(this), from));
+            case "normalRiverDensity", "mountainRiverDensity", "lakeDensity" -> rows.add(new EditorRow("dynamicwaters.gui.biomeChances",
+                    () -> new com.AdamNew.dynamicwaters.client.gui.water.BiomeChancesScreen(this), from));
             default -> {
             }
         }
@@ -248,6 +276,18 @@ public class DWConfigScreen extends DWScreen {
         } else if (s instanceof EditorRow e) {
             out.append(Component.translatable(e.prefix + ".label").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             out.append("\n").append(Component.translatable(e.prefix + ".button.tooltip").withStyle(ChatFormatting.WHITE));
+        } else if (s instanceof TerrainPreset p) {
+            out.append(DWConfigCategories.presetName(p).copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            if (p == TerrainPreset.recommended()) {
+                out.append(Component.literal("   ★ ").withStyle(ChatFormatting.GOLD))
+                        .append(Component.translatable("dynamicwaters.gui.presets.installed").withStyle(ChatFormatting.GOLD));
+            }
+
+            out.append("\n").append(DWConfigCategories.presetChanges(p));
+            if (p.slower()) out.append("\n").append(Component.translatable("dynamicwaters.gui.presets.slower").withStyle(ChatFormatting.GOLD));
+            out.append("\n").append(Component.translatable("dynamicwaters.gui.presets." + p.name() + ".desc").withStyle(ChatFormatting.WHITE));
+            out.append("\n").append(Component.translatable(p.group == TerrainPreset.Group.TERRAIN ? "dynamicwaters.gui.presets.newWorlds"
+                    : "dynamicwaters.gui.worldgenNote").withStyle(ChatFormatting.YELLOW));
         } else if (s instanceof DWConfigCategories.Category c) {
             out.append(c.title().copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             final Component status = c.status().get();
@@ -351,6 +391,14 @@ public class DWConfigScreen extends DWScreen {
         graphics.fillGradient(0, 0, width, height, 0x66003366, 0xAA001133);
     }
 
+    static void panorama(GuiGraphics graphics, int width, int height, float fade, float partialTick) {
+        //? if >=1.20.5 {
+        PANORAMA.render(graphics, width, height, fade, partialTick);
+        //?} else {
+        /*PANORAMA.render(partialTick, fade);
+        *///?}
+    }
+
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         time += partialTick;
@@ -359,11 +407,7 @@ public class DWConfigScreen extends DWScreen {
             if (time < 20F) {
                 blur = (time / 20F) * 0.75F + 0.1F;
             }
-            //? if >=1.20.5 {
-            PANORAMA.render(graphics, this.width, this.height, blur, partialTick);
-            //?} else {
-            /*PANORAMA.render(partialTick, blur);
-            *///?}
+            panorama(graphics, this.width, this.height, blur, partialTick);
         } else {
             super.renderBackground(graphics, mouseX, mouseY, partialTick);
             tintWater(graphics, this.width, this.height);
@@ -435,27 +479,31 @@ public class DWConfigScreen extends DWScreen {
         this.minecraft.setScreen(this.lastScreen);
     }
 
-    private static final String LAB_SHOT = System.getProperty("dynamicwaters.labConfigShot");
+    static final String LAB_SHOT = System.getProperty("dynamicwaters.labConfigShot");
     private static boolean labOpened;
     private int labTicks;
 
     public static void labOpen(Screen from) {
-        if (LAB_SHOT == null || labOpened) return;
+        if (LAB_SHOT == null || labOpened || TerrainPreset.toAsk(TerrainPreset.recommended())) return;
         labOpened = true;
         Minecraft.getInstance().execute(() -> Minecraft.getInstance().setScreen(new DWConfigScreen(from)));
+    }
+
+    static void labShot(String name) {
+        try (com.mojang.blaze3d.platform.NativeImage img =
+                net.minecraft.client.Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) {
+            img.writeToFile(java.nio.file.Path.of(LAB_SHOT, name + ".png"));
+        } catch (Exception e) {
+            com.mojang.logging.LogUtils.getLogger().warn("Dynamic Waters lab: config shot failed", e);
+        }
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (LAB_SHOT == null || ++labTicks % 20 != 0) return;
+        if (LAB_SHOT == null || this.minecraft.getOverlay() != null || ++labTicks % 20 != 0) return;
         final int shot = labTicks / 20 - 1;
-        try (com.mojang.blaze3d.platform.NativeImage img =
-                net.minecraft.client.Screenshot.takeScreenshot(this.minecraft.getMainRenderTarget())) {
-            img.writeToFile(java.nio.file.Path.of(LAB_SHOT, "config_" + shot + ".png"));
-        } catch (Exception e) {
-            com.mojang.logging.LogUtils.getLogger().warn("Dynamic Waters lab: config shot failed", e);
-        }
+        labShot("config_" + shot);
         if (shot + 1 < categories.size()) select(shot + 1);
         else this.minecraft.stop();
     }
@@ -606,6 +654,67 @@ public class DWConfigScreen extends DWScreen {
             reset.render(graphics, mouseX, mouseY, partialTick);
             final String label = (changed ? "* " : "") + option.label().getString();
             graphics.drawString(font, fit(font, label, cx - textX - 8), textX, textY(top, height), changed ? 0xFFE27A : 0xFFFFFF);
+        }
+    }
+
+    private final class HeadingRow extends Row {
+        private final Component text;
+
+        HeadingRow(Component text) {
+            this.text = text;
+        }
+
+        @Override
+        public void render(GuiGraphics graphics, int index, int top, int left, int width, int height, int mouseX, int mouseY,
+                boolean hovering, float partialTick) {
+            final Font font = DWConfigScreen.this.font;
+            final int y = top + height - 12;
+            graphics.drawString(font, text, left + 2, y, 0x9EFFFE);
+            final int x = left + 2 + font.width(text) + 6;
+            graphics.fill(x, y + 4, left + width, y + 5, 0x6055FFFF);
+        }
+    }
+
+    private final class PresetRow extends Row {
+        private final TerrainPreset preset;
+        private final boolean recommended;
+        private final Button use;
+        private final DWConfigCategories.Category from;
+
+        PresetRow(TerrainPreset preset, DWConfigCategories.Category from) {
+            this.preset = preset;
+            this.recommended = preset == TerrainPreset.recommended();
+            this.from = from;
+            final boolean applied = preset.applied();
+            this.use = Button.builder(Component.translatable(applied ? "dynamicwaters.gui.presets.inUse" : "dynamicwaters.gui.presets.use"), b -> {
+                preset.apply();
+                shownSubject = null;
+                fillList(list.getScrollAmount());
+            }).size(CONTROL_W, 20).build();
+            use.active = !applied;
+            widgets.add(use);
+        }
+
+        @Override
+        public void render(GuiGraphics graphics, int index, int top, int left, int width, int height, int mouseX, int mouseY,
+                boolean hovering, float partialTick) {
+            if (hovering) subject = preset;
+            back(graphics, top, left, width, height, hovering);
+            final Font font = DWConfigScreen.this.font;
+            int textX = left + 8;
+            if (from != null) {
+                SafeItemIcon.render(graphics, new ItemStack(from.icon()), left + 4, top + (height - 16) / 2, null);
+                textX += 20;
+            }
+            final int cw = Math.min(controlW, width / 2);
+            final int cx = left + width - cw - 2;
+            use.setWidth(cw);
+            use.setX(cx);
+            use.setY(controlY(top, height));
+            use.render(graphics, mouseX, mouseY, partialTick);
+            final String name = (recommended ? "★ " : "") + DWConfigCategories.presetName(preset).getString();
+            graphics.drawString(font, fit(font, name, cx - textX - 8), textX, textY(top, height),
+                    !use.active ? 0x8CF5A0 : recommended ? 0xFFD35A : 0xFFFFFF);
         }
     }
 
