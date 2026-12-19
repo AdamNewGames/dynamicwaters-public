@@ -45,7 +45,11 @@ public final class ChunkRegen {
             for (int dx = -ring; dx <= ring; dx++) {
                 final ChunkPos pos = new ChunkPos(center.x + dx, center.z + dz);
                 final ChunkAccess old = level.getChunk(pos.x, pos.z, ChunkStatus.STRUCTURE_REFERENCES, true);
+                //? if >=26 {
+                /*final ProtoChunk proto = new ProtoChunk(pos, UpgradeData.EMPTY, level, level.palettedContainerFactory(), null);
+                *///?} else {
                 final ProtoChunk proto = new ProtoChunk(pos, UpgradeData.EMPTY, level, biomes, null);
+                //?}
                 proto.setAllStarts(old.getAllStarts());
                 proto.setAllReferences(old.getAllReferences());
                 //? if >=1.21 {
@@ -116,7 +120,11 @@ public final class ChunkRegen {
                 final BlockPos pos = ProtoChunk.unpackOffsetCoordinates(post[s].getShort(k), sectionY, proto.getPos());
                 final BlockState state = level.getBlockState(pos);
                 final net.minecraft.world.level.material.FluidState fluid = state.getFluidState();
+                //? if >=26 {
+                /*if (!fluid.isEmpty()) fluid.tick(level, pos, state);
+                *///?} else {
                 if (!fluid.isEmpty()) fluid.tick(level, pos);
+                //?}
                 if (!(state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) {
                     final BlockState shaped = Block.updateFromNeighbourShapes(state, level, pos);
                     if (shaped != state) level.setBlock(pos, shaped, Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_INVISIBLE);
@@ -185,6 +193,12 @@ public final class ChunkRegen {
         public int getQueueLevel() {
             return 0;
         }
+
+        //? if >=26 {
+        /*        @Override
+        protected void addSaveDependency(CompletableFuture<?> sync) {
+        }
+        *///?}
     }
     //?} else {
     /*    private static void generate(ServerLevel level, ChunkPos center, int ring, Map<Long, ProtoChunk> made,

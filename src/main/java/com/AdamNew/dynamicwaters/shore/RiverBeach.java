@@ -41,14 +41,17 @@ public final class RiverBeach {
     static {
         DEEP[Land.GRASSLAND.ordinal()] = new Mix(new Block[] {Blocks.GRAVEL, Blocks.CLAY}, new int[] {85, 15});
         DEEP[Land.BEACH.ordinal()] = new Mix(new Block[] {Blocks.SAND}, new int[] {1});
+
         set(Land.FOREST,
-                new Mix(new Block[] {Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.COARSE_DIRT}, new int[] {50, 25, 25}),
-                new Mix(new Block[] {Blocks.PODZOL, Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT}, new int[] {45, 40, 15}),
+                new Mix(new Block[] {Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.COARSE_DIRT, Blocks.GRASS_BLOCK},
+                        new int[] {40, 20, 20, 20}),
+                new Mix(new Block[] {Blocks.PODZOL, Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT, Blocks.GRASS_BLOCK},
+                        new int[] {30, 25, 10, 35}),
                 new Mix(new Block[] {Blocks.GRAVEL, Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.STONE, Blocks.CLAY},
                         new int[] {55, 15, 10, 10, 10}));
         set(Land.GRASSLAND,
-                new Mix(new Block[] {Blocks.GRAVEL, Blocks.CLAY}, new int[] {70, 30}),
-                new Mix(new Block[] {Blocks.GRAVEL, Blocks.CLAY}, new int[] {70, 30}),
+                new Mix(new Block[] {Blocks.GRAVEL, Blocks.CLAY, Blocks.GRASS_BLOCK}, new int[] {55, 25, 20}),
+                new Mix(new Block[] {Blocks.GRAVEL, Blocks.CLAY, Blocks.GRASS_BLOCK}, new int[] {40, 20, 40}),
                 new Mix(new Block[] {Blocks.GRAVEL, Blocks.CLAY}, new int[] {80, 20}));
         set(Land.BEACH,
                 new Mix(new Block[] {Blocks.SAND}, new int[] {1}),
@@ -56,15 +59,16 @@ public final class RiverBeach {
                 new Mix(new Block[] {Blocks.SAND}, new int[] {1}));
         set(Land.LUSH,
                 new Mix(new Block[] {Blocks.MOSSY_COBBLESTONE, Blocks.MUD}, new int[] {55, 45}),
-                new Mix(new Block[] {Blocks.MUD, Blocks.ROOTED_DIRT, Blocks.MOSS_BLOCK}, new int[] {40, 35, 25}),
+                new Mix(new Block[] {Blocks.MUD, Blocks.ROOTED_DIRT, Blocks.MOSS_BLOCK, Blocks.GRASS_BLOCK},
+                        new int[] {30, 25, 20, 25}),
                 new Mix(new Block[] {Blocks.CLAY, Blocks.GRAVEL, Blocks.MUD}, new int[] {35, 35, 30}));
         set(Land.COLD,
                 new Mix(new Block[] {Blocks.COBBLESTONE, Blocks.GRAVEL}, new int[] {50, 50}),
-                new Mix(new Block[] {Blocks.GRAVEL, Blocks.STONE}, new int[] {70, 30}),
+                new Mix(new Block[] {Blocks.GRAVEL, Blocks.STONE, Blocks.GRASS_BLOCK}, new int[] {55, 20, 25}),
                 new Mix(new Block[] {Blocks.GRAVEL, Blocks.STONE}, new int[] {70, 30}));
         set(Land.DRY,
                 new Mix(new Block[] {Blocks.GRAVEL, Blocks.GRANITE}, new int[] {60, 40}),
-                new Mix(new Block[] {Blocks.COARSE_DIRT, Blocks.GRAVEL}, new int[] {60, 40}),
+                new Mix(new Block[] {Blocks.COARSE_DIRT, Blocks.GRAVEL, Blocks.GRASS_BLOCK}, new int[] {40, 30, 30}),
                 new Mix(new Block[] {Blocks.GRAVEL, Blocks.SAND}, new int[] {60, 40}));
         set(Land.DESERT,
                 new Mix(new Block[] {Blocks.SANDSTONE, Blocks.GRAVEL}, new int[] {60, 40}),
@@ -94,9 +98,11 @@ public final class RiverBeach {
     private static final double[] BUSH = {0.10, 0.0, 0.14, 0.08, 0.04, 0.0, 0.0, 0.0};
 
     private static final double BUSH_OPEN = 0.05;
-    private static final double[] PLANTS = {0.66, 0.70, 0.66, 0.46, 0.46, 0.06, 0.06, 0.0};
+    private static final double[] PLANTS = {0.72, 0.82, 0.72, 0.5, 0.5, 0.06, 0.06, 0.0};
 
-    private static final double SHORT_TO_TALL = 0.75;
+    private static final double[] SHORE_PLANTS = {0.5, 0.65, 0.5, 0.3, 0.3, 0.0, 0.0, 0.0};
+
+    private static final double SHORT_TO_TALL = 0.9;
     private static final double[] DRIPLEAF = {0.18, 0.15, 0.3, 0.03, 0.05, 0.0, 0.0, 0.0};
 
     private static final double[] SUGAR_CANE = {0.0, 0.1, 0.08, 0.0, 0.04, 0.1, 0.0, 0.0};
@@ -167,9 +173,7 @@ public final class RiverBeach {
 
         if (edge >= 0.0 && c.targetY > water + Math.floor(1.0 + 0.5 * edge)) return;
 
-        final double s = HydrologyManager.riverNoise(x / RAGGED_STRETCH + 913.0, z / RAGGED_STRETCH - 377.0);
-        final double t = Mth.clamp((s - Config.RAGGED_SHORES.get().from) / RAGGED_EDGE, 0.0, 1.0);
-        final double strength = t * t * (3.0 - 2.0 * t);
+        final double strength = raggedStrength(x, z);
         final double in = RAGGED_IN * strength, out = RAGGED_OUT * strength;
         if (strength <= 0.0 || edge < -in - FOOT_RUN || edge > out) return;
         if (random != null) {
@@ -208,6 +212,22 @@ public final class RiverBeach {
         }
     }
 
+    private static double raggedStrength(double x, double z) {
+        final double s = HydrologyManager.riverNoise(x / RAGGED_STRETCH + 913.0, z / RAGGED_STRETCH - 377.0);
+        final double t = Mth.clamp((s - Config.RAGGED_SHORES.get().from) / RAGGED_EDGE, 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+    }
+
+    public static double raggedCurrent(double x, double z, double edge) {
+        if (edge <= -RAGGED_IN || !Config.RIVER_BEACHES.get()) return 1.0;
+        final double strength = raggedStrength(x, z);
+        if (strength <= 0.0) return 1.0;
+        final double in = RAGGED_IN * strength;
+        if (edge <= -in) return 1.0;
+        final double t = Mth.clamp(-edge / in, 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+    }
+
     public static void dress(ChunkAccess chunk, HydrologyManager.RiverCarving[] carvings, BitSet[] protectedMap, int minH,
             int startX, int startZ, BiomeSource biomeSource, Climate.Sampler sampler) {
         if (!Config.RIVER_BEACHES.get()) return;
@@ -216,9 +236,12 @@ public final class RiverBeach {
         final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int i = 0; i < 256; i++) {
             final HydrologyManager.RiverCarving c = carvings[i];
-            if (c == null || c.isLake || c.oxbow) continue;
+
+            if (c == null || c.isLake || c.oxbow && !c.headLake) continue;
             final int lx = i & 15, lz = i >> 4, x = startX + lx, z = startZ + lz, y = c.targetY, w = c.waterLevel;
             final BitSet bits = protectedMap[i];
+
+            if (c.atSea) continue;
 
             if (c.isMountainRiver && (c.beach == 0 || c.mountainEdge < c.waterEdge)) {
                 mountain(chunk, c, bits, minH, i, x, z, at, biomeSource, sampler, landBiomes, plants);
@@ -228,7 +251,8 @@ public final class RiverBeach {
                 gravelBar(chunk, bits, minH, lx, lz, x, y, z, w, at);
                 continue;
             }
-            if (c.beach == 0) continue;
+
+            if (c.beach == 0 || c.riffle && (c.beach == HydrologyManager.BEACH_BED || c.beach == HydrologyManager.BEACH_DEEP)) continue;
             if (c.beach == HydrologyManager.BEACH_TOP) {
                 rim(chunk, bits, minH, i, x, z, w, at, biomeSource, sampler, landBiomes, plants, c.riverSplit);
                 continue;
@@ -262,7 +286,8 @@ public final class RiverBeach {
             byte zone, BlockPos.MutableBlockPos at, BiomeSource biomeSource, Climate.Sampler sampler,
             Map<Long, Holder<Biome>> landBiomes, boolean plants) {
         if (guarded(bits, y, minH) || !ground(chunk.getBlockState(at.set(x, y, z)))) return;
-        final Land land = kind(biomeAt(chunk, lx, lz, x, z, w, biomeSource, sampler, landBiomes), at.set(x, w, z));
+        final Holder<Biome> biome = biomeAt(chunk, lx, lz, x, z, w, biomeSource, sampler, landBiomes);
+        final Land land = kind(biome, at.set(x, w, z));
         final boolean bed = zone == HydrologyManager.BEACH_BED || zone == HydrologyManager.BEACH_DEEP;
         final Mix mix = (zone == HydrologyManager.BEACH_DEEP ? DEEP : bed ? BED
                 : zone == HydrologyManager.BEACH_EDGE ? EDGE : SHORE)[land.ordinal()];
@@ -276,6 +301,13 @@ public final class RiverBeach {
             }
             if (plants && Patches.hash01(x, SALT + 15, z) < SUGAR_CANE[land.ordinal()]) {
                 sugarCane(chunk, bits, minH, at, lx, lz, x, y, z, laid);
+            }
+
+            if (plants && laid.is(BlockTags.DIRT)
+                    && Patches.hash01(x, SALT + 30, z) < SHORE_PLANTS[land.ordinal()] * Config.RIVERBANK_PLANT_DENSITY.get()
+                    && !guarded(bits, y + 1, minH) && chunk.getBlockState(at.set(x, y + 1, z)).isAir()) {
+                final BlockState s = bankPlant(biome, x, z, laid, land);
+                if (s != null) plant(chunk, at, x, y, z, s);
             }
         } else if (plants && y == w - 1 && Patches.hash01(x, SALT + 12, z) < DRIPLEAF[land.ordinal()]
                 && !guarded(bits, w, minH) && !guarded(bits, w + 1, minH)) {
@@ -384,7 +416,8 @@ public final class RiverBeach {
     private static void dripleaf(ChunkAccess chunk, BitSet bits, int minH, BlockPos.MutableBlockPos at, int x, int y, int z,
             boolean inWater) {
         if (!chunk.getBlockState(at.set(x, y + 1, z)).isAir()) return;
-        if (chunk.getNoiseBiome(x >> 2, (y + 1) >> 2, z >> 2).value().coldEnoughToSnow(at)) return;
+        if (inWater && (openBeside(chunk, at, x, y, z) || com.AdamNew.dynamicwaters.RiverFalls.overLip(x, y, z))) return;
+        if (com.AdamNew.dynamicwaters.platform.Compat.coldEnoughToSnow(chunk.getNoiseBiome(x >> 2, (y + 1) >> 2, z >> 2).value(), at)) return;
         final BlockState ground = chunk.getBlockState(at.set(x, y - 1, z));
         if (!ground.is(BlockTags.SMALL_DRIPLEAF_PLACEABLE) && !(inWater && ground.is(BlockTags.DIRT))) {
             if (guarded(bits, y - 1, minH) || !ground.isFaceSturdy(chunk, at, Direction.UP)) return;
@@ -397,6 +430,17 @@ public final class RiverBeach {
         chunk.setBlockState(at.set(x, y + 1, z), s.setValue(DoublePlantBlock.HALF, DoubleBlockHalf.UPPER)
                 .setValue(BlockStateProperties.WATERLOGGED, false), false);
     }
+
+    private static boolean openBeside(ChunkAccess chunk, BlockPos.MutableBlockPos at, int x, int y, int z) {
+        for (int bz = Math.max(z & ~15, z - LIP_NEAR); bz <= Math.min(z | 15, z + LIP_NEAR); bz++) {
+            for (int bx = Math.max(x & ~15, x - LIP_NEAR); bx <= Math.min(x | 15, x + LIP_NEAR); bx++) {
+                if (chunk.getBlockState(at.set(bx, y, bz)).isAir()) return true;
+            }
+        }
+        return false;
+    }
+
+    private static final int LIP_NEAR = 3;
 
     private static void rim(ChunkAccess chunk, BitSet bits, int minH, int i, int x, int z, int w,
             BlockPos.MutableBlockPos at, BiomeSource biomeSource, Climate.Sampler sampler,
@@ -435,22 +479,25 @@ public final class RiverBeach {
             return;
         }
         if (Patches.hash01(x, SALT + 10, z) >= PLANTS[land.ordinal()] * Config.RIVERBANK_PLANT_DENSITY.get()) return;
+        final BlockState s = bankPlant(biome, x, z, chunk.getBlockState(at.set(x, top, z)), land);
+        if (s != null) plant(chunk, at, x, top, z, s);
+    }
 
+    private static BlockState bankPlant(Holder<Biome> biome, int x, int z, BlockState ground, Land land) {
         final BankRules.Plants mix = BankRules.plants(Config.RIVERBANK_PLANT_MIXES.get(), biome, land);
-        if (mix == null) return;
+        if (mix == null) return null;
         BlockState s = mix.pick(Patches.hash01(x, SALT + 11, z));
         if (s.is(SHORT_GRASS.getBlock()) && Patches.hash01(x, SALT + 27, z) < SHORT_TO_TALL) {
             s = Blocks.TALL_GRASS.defaultBlockState();
         }
-
         if (Config.RIVERBANK_OWN_PLANTS.get()) {
             final BiomePlants.Own own = BiomePlants.of(biome);
             if (own != null && Patches.hash01(x, SALT + 15, z) < own.share()) {
                 final BlockState mine = own.pick(Patches.hash01(x, SALT + 16, z));
-                if (BiomePlants.survives(mine, chunk.getBlockState(at.set(x, top, z)))) s = mine;
+                if (BiomePlants.survives(mine, ground)) s = mine;
             }
         }
-        plant(chunk, at, x, top, z, s);
+        return s;
     }
 
     private static void plant(ChunkAccess chunk, BlockPos.MutableBlockPos at, int x, int top, int z, Block block) {
@@ -494,16 +541,22 @@ public final class RiverBeach {
                 sampler, landBiomes);
     }
 
-    private static Land kind(Holder<Biome> land, BlockPos pos) {
+    static Land kind(Holder<Biome> land, BlockPos pos) {
         if (land.is(BiomeTags.IS_BEACH)) return Land.BEACH;
         if (land.is(ModTags.IS_BADLANDS)) return Land.BADLANDS;
         if (land.is(ModTags.IS_DESERT) || named(land, DESERT_NAMES)) return Land.DESERT;
         final Biome biome = land.value();
-        if (biome.coldEnoughToSnow(pos) || land.is(ModTags.IS_SNOWY) || land.is(ModTags.IS_ICY)) return Land.COLD;
+        if (com.AdamNew.dynamicwaters.platform.Compat.coldEnoughToSnow(biome, pos) || land.is(ModTags.IS_SNOWY) || land.is(ModTags.IS_ICY)) return Land.COLD;
         if (land.is(ModTags.IS_JUNGLE) || land.is(ModTags.IS_SWAMP) || land.is(ModTags.IS_LUSH)
                 || named(land, WET_NAMES)) return Land.LUSH;
         if (!biome.hasPrecipitation() || land.is(ModTags.IS_SAVANNA) || land.is(ModTags.IS_DRY_OVERWORLD)) return Land.DRY;
         return wooded(land) ? Land.FOREST : Land.GRASSLAND;
+    }
+
+    public static boolean grassBank(Holder<Biome> land, BlockPos pos) {
+        if (land.is(BiomeTags.IS_MOUNTAIN) || land.is(BiomeTags.IS_HILL)) return false;
+        final Land kind = kind(land, pos);
+        return kind == Land.FOREST || kind == Land.GRASSLAND || kind == Land.DRY;
     }
 
     private static boolean wooded(Holder<Biome> biome) {

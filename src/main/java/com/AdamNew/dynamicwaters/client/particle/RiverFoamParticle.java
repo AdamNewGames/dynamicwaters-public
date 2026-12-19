@@ -7,9 +7,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -19,7 +17,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 
-public class RiverFoamParticle extends TextureSheetParticle {
+public class RiverFoamParticle extends DWParticle {
     public enum Style {
         DRIFT(120, 80, 0.42F, 0.16F, 1.0F),
 
@@ -135,12 +133,12 @@ public class RiverFoamParticle extends TextureSheetParticle {
         this.rCol = Mth.lerp(WHITE, (water >> 16 & 255) / 255.0F, 1.0F);
         this.gCol = Mth.lerp(WHITE, (water >> 8 & 255) / 255.0F, 1.0F);
         this.bCol = Mth.lerp(WHITE, (water & 255) / 255.0F, 1.0F);
-        this.light = super.getLightColor(0.0F);
+        this.light = this.gameLight(0.0F);
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected boolean translucent() {
+        return true;
     }
 
     @Override
@@ -163,7 +161,7 @@ public class RiverFoamParticle extends TextureSheetParticle {
         }
         this.roll += this.spin;
         if (this.age % LIGHT_EVERY == 0) {
-            this.light = super.getLightColor(0.0F);
+            this.light = this.gameLight(0.0F);
         }
 
         FluidState water = this.waterUnder();
@@ -328,12 +326,20 @@ public class RiverFoamParticle extends TextureSheetParticle {
     }
 
     @Override
+    //? if >=26 {
+    /*protected int getLightCoords(float partialTick) {
+    *///?} else {
     protected int getLightColor(float partialTick) {
+    //?}
         return this.light;
     }
 
     @Override
+    //? if >=26 {
+    /*public void extract(net.minecraft.client.renderer.state.level.QuadParticleRenderState out, Camera camera, float partialTick) {
+    *///?} else {
     public void render(VertexConsumer out, Camera camera, float partialTick) {
+    //?}
         final float life = Mth.clamp((this.age + partialTick) / this.lifetime, 0.0F, 1.0F);
         float a = this.peakAlpha * ease(life / FADE_IN) * ease((1.0F - life) / FADE_OUT);
         if (this.dissolving >= 0) {
@@ -376,6 +382,16 @@ public class RiverFoamParticle extends TextureSheetParticle {
         final float v0 = this.getV0();
         final float v1 = this.getV1();
         final boolean fromBelow = px * nx + py * ny + pz * nz > 0.0F;
+        //? if >=26 {
+        /*        final float side = fromBelow ? 1.0F : -1.0F;
+        final org.joml.Quaternionf turnTo = new org.joml.Quaternionf().setFromNormalized(new org.joml.Matrix3f(
+                ux / size, uy / size, uz / size,
+                side * wx / size, side * wy / size, side * wz / size,
+                -side * nx, -side * ny, -side * nz));
+        out.add(this.getLayer(), px, py, pz, turnTo.x, turnTo.y, turnTo.z, turnTo.w, size,
+                u0, u1, fromBelow ? v1 : v0, fromBelow ? v0 : v1,
+                net.minecraft.util.ARGB.colorFromFloat(a, this.rCol, this.gCol, this.bCol), this.light);
+        *///?} else {
         if (!fromBelow) {
             this.corner(out, px - ux + wx, py - uy + wy, pz - uz + wz, u0, v1, a);
             this.corner(out, px + ux + wx, py + uy + wy, pz + uz + wz, u1, v1, a);
@@ -387,6 +403,7 @@ public class RiverFoamParticle extends TextureSheetParticle {
             this.corner(out, px + ux + wx, py + uy + wy, pz + uz + wz, u1, v1, a);
             this.corner(out, px - ux + wx, py - uy + wy, pz - uz + wz, u0, v1, a);
         }
+        //?}
     }
 
     private static float ease(float t) {
@@ -412,7 +429,11 @@ public class RiverFoamParticle extends TextureSheetParticle {
 
         @Override
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
+                //? if >=26 {
+                /*double xSpeed, double ySpeed, double zSpeed, net.minecraft.util.RandomSource random) {
+                *///?} else {
                 double xSpeed, double ySpeed, double zSpeed) {
+                //?}
             return new RiverFoamParticle(level, x, y, z, xSpeed, zSpeed, ySpeed > 0.0D ? (float) ySpeed : 1.0F,
                     Style.FALL, this.sprites);
         }

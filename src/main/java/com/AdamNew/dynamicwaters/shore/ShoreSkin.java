@@ -47,12 +47,13 @@ public final class ShoreSkin {
             BitSet[] protectedMap, int minH, int startX, int startZ, BiomeSource biomeSource, Climate.Sampler sampler) {
         if (!Config.RIVERBANK_PALETTES.get()) return;
 
+        final int seaFloor = HydrologyManager.getSeaLevel() - 2;
         final int[] waterAt = new int[256];
         for (int i = 0; i < 256; i++) {
             final HydrologyManager.RiverCarving c = carvings[i];
             waterAt[i] = c == null ? Integer.MIN_VALUE
                     : c.modifies && c.skinLevel != Integer.MIN_VALUE ? c.skinLevel
-                    : !c.modifies && repaired[i] ? c.waterLevel : Integer.MIN_VALUE;
+                    : !c.modifies && repaired[i] && originalY[i] > seaFloor ? c.waterLevel : Integer.MIN_VALUE;
         }
 
         final int[] surface = new int[256];
@@ -174,6 +175,8 @@ public final class ShoreSkin {
         }
         if (c.isMainRiverWater) {
             if (c.deltaWater) return 0.1;
+
+            if (c.riffle) return 0.9;
             final double t = c.waterRadius > 0.0 ? Math.min(1.0, c.distanceFromCenter / c.waterRadius) : 1.0;
             return lowlandRun(t, c.waterRadius >= WIDE_RIVER);
         }

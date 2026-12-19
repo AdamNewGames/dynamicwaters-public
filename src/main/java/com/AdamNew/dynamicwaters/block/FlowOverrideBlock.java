@@ -68,8 +68,14 @@ public class FlowOverrideBlock extends AirBlock {
     }
 
     @Override
+    //? if >=26 {
+    /*protected BlockState updateShape(BlockState stateHere, net.minecraft.world.level.LevelReader level,
+            net.minecraft.world.level.ScheduledTickAccess ticks, BlockPos here, Direction direction, BlockPos neighborPos,
+            BlockState neighborState, net.minecraft.util.RandomSource random) {
+    *///?} else {
     public BlockState updateShape(BlockState stateHere, Direction direction, BlockState neighborState,
                                   LevelAccessor level, BlockPos here, BlockPos neighborPos) {
+    //?}
         if (direction == Direction.DOWN) {
             if (neighborState.getFluidState().isEmpty()) {
                 return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();

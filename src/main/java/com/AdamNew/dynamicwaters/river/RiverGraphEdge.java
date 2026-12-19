@@ -17,7 +17,7 @@
  *    not generate terrain, it overlays an existing world, so this version
  *    works directly in block coordinates - there is no grid<->block
  *    conversion layer.
- *  - The partition bounding box (minPartX/Z, maxPartX/Z) is sized off
+ *  - The partition bounding box (reach) is sized off
  *    RiverNetworkBuilder.RIVER_STEP_LENGTH instead of AddRiversAndLakes.RIVER_LENGTH.
  *  - widthSq(x, z) fixes a small upstream bug where the interpolation call
  *    passes drain().y() twice instead of drain().x(), drain().y(), and grows
@@ -52,6 +52,8 @@ public final class RiverGraphEdge
      */
     public static final int MIN_WIDTH = 9;
     public static final int MAX_WIDTH = 20;
+    /** The widest a long river grows toward its mouth (LongRivers): half as wide again as any other. */
+    public static final int LONG_WIDTH = 30;
     /**
      * How much wider a river is one edge further down its course: full width four edges from a
      * source. See RiverNetworkBuilder's annotation and {@link #widthAt}.
@@ -72,8 +74,88 @@ public final class RiverGraphEdge
      */
     static int affectingDistance() {
         final double wide = Math.max(1.0, com.AdamNew.dynamicwaters.HydrologyManager.riverScale().lowlandWidth());
+        final boolean realistic = RiverNetworkBuilder.style() == com.AdamNew.dynamicwaters.Config.LowlandRiverStyle.REALISTIC;
         return MAX_AFFECTING_BLOCK_DISTANCE + Mth.ceil(BANK_REACH * (wide - 1.0))
-                + (com.AdamNew.dynamicwaters.HydrologyManager.valleyLowland() ? VALLEY_REACH_MORE : 0);
+                + (com.AdamNew.dynamicwaters.HydrologyManager.valleyLowland() ? VALLEY_REACH_MORE : 0)
+                + (realistic ? BREATH_REACH + NATURAL_VALLEY_MORE : 0)
+                + longerReach();
+    }
+
+    /** How far round its middle this edge counts: LONG_REACH_MORE further for one wider than any river but a long one. */
+    int reach() {
+        final int most = affectingDistance(), more = longerReach();
+        return more > 0 && maxWaterRadius() <= com.AdamNew.dynamicwaters.HydrologyManager.normalRiverWaterRadius(MAX_WIDTH * BREATH_MOST)
+                ? most - more : most;
+    }
+
+    private static int longerReach() {
+        return RiverNetworkBuilder.longRivers() != com.AdamNew.dynamicwaters.Config.LongRivers.OFF
+                || RiverNetworkBuilder.braids() != com.AdamNew.dynamicwaters.Config.RiverBraids.OFF ? LONG_REACH_MORE : 0;
+    }
+
+    /** How much further a long river's banks reach (LONG_WIDTH): its wider water, swollen as it may be, and its sides. */
+    private static final int LONG_REACH_MORE = 48;
+
+    /** How much further a realistic world's valleys reach than the classic ones: HydrologyManager.NATURAL_VALLEY_REACH. */
+    private static final int NATURAL_VALLEY_MORE = 106;
+
+    /**
+     * See breath: how much wider than its width a breathing river's water may grow - BREATH and SWELL at their most - and
+     * how many blocks further its banks may then reach, at the widest river.
+     */
+    public static final double BREATH_MOST = 1.0 + 0.25 + 0.45;
+    private static final int BREATH_REACH = 32 + 30;
+    /** See breath: the waves of the width along a river, and the swells, in blocks. */
+    private static final double BREATH_WAVE = 300.0, SWELL_WAVE = 400.0;
+    private static final double BREATH = 0.25, SWELL = 0.45, SWELL_FROM = 0.6;
+    /**
+     * See rope: where along the rivers, as a noise over the ground ROPE_WAVE blocks a wave, past ROPE_FROM and fully
+     * ROPE_RAMP further; and how much thinner the river runs there.
+     */
+    private static final double ROPE_WAVE = 600.0, ROPE_FROM = 0.6, ROPE_RAMP = 0.2;
+    public static final double ROPE_THIN = 0.55;
+
+    /**
+     * How much wider or narrower than its width a breathing river is at (x, z) (Config.LowlandRiverStyle.REALISTIC): it
+     * swells and narrows smoothly along its course over a few hundred blocks, BREATH either way at the most, here and
+     * there it opens into a pool SWELL wider still, and along its rare ropes (rope) it runs ROPE_THIN thinner. (Its banks
+     * also went in and out every few dozen blocks, a noise of their own: the same on both banks, it strung the river into
+     * beads.) Of the place alone, not of the world's seed, so the client draws its water as the server does.
+     */
+    public static double breath(double x, double z)
+    {
+        final double n = 0.65 * valueNoise(x / BREATH_WAVE, z / BREATH_WAVE, 0x5DEECE66DL)
+                + 0.35 * valueNoise(x / (0.45 * BREATH_WAVE), z / (0.45 * BREATH_WAVE), 0x2545F4914F6CDD1DL);
+        final double swell = Math.max(0.0, valueNoise(x / SWELL_WAVE, z / SWELL_WAVE, 0x9E3779B97F4A7C15L) - SWELL_FROM)
+                / (1.0 - SWELL_FROM);
+        return (1.0 + BREATH * n + SWELL * swell * swell) * (1.0 - ROPE_THIN * rope(x, z));
+    }
+
+    /**
+     * How much of a rope a river runs in at (x, z), 0 to 1: here and there, rarely, a river runs thin and loops tightly to
+     * and fro across a broad valley floor for a stretch, as a rope dropped on the ground - RiverShaper.naturalMeanders
+     * winds it, and breath thins it. Of the place alone, as breath.
+     */
+    public static double rope(double x, double z)
+    {
+        final double t = Mth.clamp((valueNoise(x / ROPE_WAVE, z / ROPE_WAVE, 0x7F4A7C159E3779B9L) - ROPE_FROM) / ROPE_RAMP, 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+    }
+
+    /** Smooth noise from -1 to 1 over a unit grid: random values at its points, eased between them. */
+    private static double valueNoise(double x, double z, long salt)
+    {
+        final int ix = Mth.floor(x), iz = Mth.floor(z);
+        final double fx = x - ix, fz = z - iz;
+        final double sx = fx * fx * (3.0 - 2.0 * fx), sz = fz * fz * (3.0 - 2.0 * fz);
+        return Mth.lerp(sz, Mth.lerp(sx, lattice(ix, iz, salt), lattice(ix + 1, iz, salt)),
+                Mth.lerp(sx, lattice(ix, iz + 1, salt), lattice(ix + 1, iz + 1, salt)));
+    }
+
+    private static double lattice(int x, int z, long salt)
+    {
+        final long h = it.unimi.dsi.fastutil.HashCommon.mix(salt ^ (x * 0x9E3779B97F4A7C15L) ^ (z * 0xC2B2AE3D27D4EB4FL));
+        return (h >>> 11) * 0x1.0p-53 * 2.0 - 1.0;
     }
 
     /** How much further a valley's slopes reach than a gorge's walls: HydrologyManager.VALLEY_REACH over GORGE_REACH. */
@@ -93,12 +175,41 @@ public final class RiverGraphEdge
      */
     private boolean delta, deltaMain;
     private double flareRadius, flareLength, tipLength;
+    /** See breath: whether this edge's width breathes along it - a river of a REALISTIC world's (RiverNetworkBuilder). */
+    private boolean breathes;
+    /**
+     * See RiverLevels: how far over the sea's water (a block under its surface) this edge's water lies, in runs down its
+     * course - run k from {@code levelFrom[k]} blocks down it to the next run's start, {@code levelRaise[k]} blocks up,
+     * never higher than the run before it. Null: at the sea's water all along.
+     */
+    private float[] levelFrom;
+    private short[] levelRaise;
+    /**
+     * See RiverLevels: the steps this edge's runs lie below, STEP_FLOATS to a step - (x, z, its drop, the raise of the run
+     * below it, the course's direction there as a unit (dx, dz)): its own, in order down its course (the one run k + 1
+     * begins at is the k-th), then those its upstream rivers come down by to the level it begins at. The gorge below a fall
+     * opens out from each (HydrologyManager.STEP_GORGE). Null: none.
+     */
+    private float[] steps;
+    /** See steps. */
+    public static final int STEP_FLOATS = 6;
+    /** RiverRiffles' own: this edge's riffles and pools, worked out when first asked for. */
+    public volatile com.AdamNew.dynamicwaters.RiverRiffles.Riffle[] riffles;
+    /**
+     * See RiverLevels.GORGES and CANYON: points on this edge's course, and on its neighbours' near it, where the river
+     * runs in a gorge - (x, z, the raise of the run there, over how many blocks the gorge opens out past it), GORGE_FLOATS
+     * to a point, close enough together to make one gorge (HydrologyManager.stepGorgeAt). Null: none.
+     */
+    private float[] gorges;
+    /** See gorges. */
+    public static final int GORGE_FLOATS = 4;
 
     private final RiverInstance.Vertex source, drain;
     /** The course itself: the builder's fractal at first, then the shaped curve - see RiverShaper. */
     private RiverPathFractal fractal;
 
-    final int minPartX, minPartZ, maxPartX, maxPartZ;
+    /** The middle the partition's box is laid round, reach() blocks out (RiverPartition.insert). */
+    final int centerX, centerZ;
 
     private boolean sourceEdge;
     private @Nullable RiverGraphEdge drainEdge;
@@ -120,13 +231,8 @@ public final class RiverGraphEdge
         this.width = width;
         this.cachedDrainWidth = width;
 
-        final int centerX = (int) Math.round(0.5 * (edge.source().x() + edge.drain().x()));
-        final int centerZ = (int) Math.round(0.5 * (edge.source().y() + edge.drain().y()));
-
-        this.minPartX = RiverPartition.blockToCell(centerX - affectingDistance());
-        this.minPartZ = RiverPartition.blockToCell(centerZ - affectingDistance());
-        this.maxPartX = RiverPartition.blockToCell(centerX + affectingDistance());
-        this.maxPartZ = RiverPartition.blockToCell(centerZ + affectingDistance());
+        this.centerX = (int) Math.round(0.5 * (edge.source().x() + edge.drain().x()));
+        this.centerZ = (int) Math.round(0.5 * (edge.source().y() + edge.drain().y()));
 
         this.sourceEdge = sourceEdge;
         this.drainEdge = drainEdge;
@@ -150,12 +256,8 @@ public final class RiverGraphEdge
         this.tipLength = tipLength;
         this.cachedDrainWidth = width;
         final int mid = (points.length / 4) * 2;
-        final int centerX = (int) Math.round(points[mid]);
-        final int centerZ = (int) Math.round(points[mid + 1]);
-        this.minPartX = RiverPartition.blockToCell(centerX - affectingDistance());
-        this.minPartZ = RiverPartition.blockToCell(centerZ - affectingDistance());
-        this.maxPartX = RiverPartition.blockToCell(centerX + affectingDistance());
-        this.maxPartZ = RiverPartition.blockToCell(centerZ + affectingDistance());
+        this.centerX = (int) Math.round(points[mid]);
+        this.centerZ = (int) Math.round(points[mid + 1]);
         this.sourceEdge = true;
         this.drainEdge = null;
     }
@@ -166,11 +268,237 @@ public final class RiverGraphEdge
         this.fractal = RiverPathFractal.ofPoints(points);
     }
 
+    /** See breath: sets whether this edge's width breathes. Before the edge is published only. */
+    void breathe(boolean breathes)
+    {
+        this.breathes = breathes;
+    }
+
+    /** See breath. */
+    public boolean breathes()
+    {
+        return breathes;
+    }
+
+    /** See levelFrom: sets the edge's runs, or none (null). Before the edge is published, or as the packet has them. */
+    public void setLevels(@Nullable float[] from, @Nullable short[] raise)
+    {
+        if (from == null || raise == null || raise.length == 0 || from.length != raise.length)
+        {
+            this.levelFrom = null;
+            this.levelRaise = null;
+            return;
+        }
+        boolean any = false;
+        for (short r : raise) any |= r != 0;
+        this.levelFrom = any ? from : null;
+        this.levelRaise = any ? raise : null;
+        if (any) anyRaised = true;
+    }
+
+    /**
+     * Where the river runs braided (RiverBraids): from and to, in blocks along this edge's course, which may lie past its
+     * ends, the braid's own number, and the river's width by its middle; null where none is near.
+     */
+    private volatile float[] braid;
+    private static volatile boolean anyBraid;
+
+    @Nullable
+    public float[] braid()
+    {
+        return braid;
+    }
+
+    /** See braid. Before the edge is published, or as the packet has it. */
+    public void setBraid(@Nullable float[] value)
+    {
+        braid = value;
+        if (value != null) anyBraid = true;
+    }
+
+    /** Whether any river has been braided since the game began, on this side. */
+    public static boolean anyBraid()
+    {
+        return anyBraid;
+    }
+
+    /**
+     * Where a long river's course lies deep (RiverReaches): from and to, in blocks along this edge's course, of its canyon
+     * or loop, and of a loop alone, whose water keeps one level; null where none of it does. The server's alone.
+     */
+    private float[] deep;
+
+    /**
+     * A long river's own course on up from its mouth (RiverReaches): water over its ground is a marsh's or a lake's, never
+     * the sea's (HydrologyManager.SEA_MOUTH). The server's alone.
+     */
+    private boolean inland;
+
+    /** See inland. Before the edge is published. */
+    void setInland()
+    {
+        inland = true;
+    }
+
+    public boolean inland()
+    {
+        return inland;
+    }
+
+    /** See deep. Before the edge is published. */
+    void setDeep(@Nullable float[] value)
+    {
+        deep = value;
+    }
+
+    /** Whether any of the edge lies in a long river's canyon or loop. */
+    public boolean deep()
+    {
+        return deep != null;
+    }
+
+    /** See deep: whether it does {@code along} blocks down the edge's course; {@code loop} for a loop alone. */
+    boolean deepAt(double along, boolean loop)
+    {
+        final float[] d = deep;
+        return d != null && along >= d[loop ? 2 : 0] && along <= d[loop ? 3 : 1];
+    }
+
+    /** See anyRaised. */
+    private static volatile boolean anyRaised;
+
+    /**
+     * Whether any edge's water has been raised (setLevels) since the game started - on this side, the server's or as the
+     * packets brought them: only a gate before asking what only a raised river's water could answer.
+     */
+    public static boolean anyRaised()
+    {
+        return anyRaised;
+    }
+
+    /** See levelFrom: whether any of this edge's water lies over the sea's. */
+    public boolean raised()
+    {
+        return levelRaise != null;
+    }
+
+    /** See steps; null for none. */
+    @Nullable
+    public float[] steps()
+    {
+        return steps;
+    }
+
+    /** See steps: sets them, or none (null or empty). Before the edge is published. */
+    public void setSteps(@Nullable float[] value)
+    {
+        this.steps = value != null && value.length > 0 ? value : null;
+    }
+
+    /** See gorges; null for none. */
+    @Nullable
+    public float[] gorges()
+    {
+        return gorges;
+    }
+
+    /** See gorges: sets them, or none (null or empty). Before the edge is published. */
+    public void setGorges(@Nullable float[] value)
+    {
+        this.gorges = value != null && value.length > 0 ? value : null;
+    }
+
+    /**
+     * Whether the carve takes this edge a run at a time (HydrologyManager.lowlandPass): some of its water lies over the
+     * sea's, a step comes down to it, or it runs in a gorge of its own (gorges).
+     */
+    public boolean levelled()
+    {
+        return levelRaise != null || steps != null || gorges != null;
+    }
+
+    /** See levelFrom: how many runs of one level the edge's course is in - one at the sea's water all along. */
+    public int runs()
+    {
+        return levelFrom == null ? 1 : levelFrom.length;
+    }
+
+    /** See levelFrom: how many blocks down the course run {@code run} begins. */
+    public double runFrom(int run)
+    {
+        return levelFrom == null ? 0.0 : levelFrom[run];
+    }
+
+    /** See levelFrom: how many blocks down the course run {@code run} ends - past the course's end for its last. */
+    public double runTo(int run)
+    {
+        return levelFrom == null || run + 1 >= levelFrom.length ? Double.POSITIVE_INFINITY : levelFrom[run + 1];
+    }
+
+    /** See levelFrom: how far over the sea's water run {@code run} lies. */
+    public int runRaise(int run)
+    {
+        return levelRaise == null ? 0 : levelRaise[run];
+    }
+
+    /**
+     * RiverPathFractal.nearestPointIn over run {@code run}'s stretch of the course, rounded off at both of its ends: the
+     * nearest point's (x, z) and its distance down the course into {@code out}; the square of the distance returned.
+     */
+    public double nearestInRun(int run, double x, double z, double[] out)
+    {
+        return fractal.nearestPointIn(x, z, runFrom(run), runTo(run), out);
+    }
+
+    /** See nearestInRun: {@code limitSq} or more, and {@code out} as it was, where the run comes no nearer than that. */
+    public double nearestInRun(int run, double x, double z, double limitSq, double[] out)
+    {
+        return fractal.nearestPointIn(x, z, runFrom(run), runTo(run), limitSq, out);
+    }
+
+    /** See levelFrom; null where the edge lies at the sea's water all along. */
+    @Nullable
+    public float[] levelFrom()
+    {
+        return levelFrom;
+    }
+
+    /** See levelFrom; null where the edge lies at the sea's water all along. */
+    @Nullable
+    public short[] levelRaise()
+    {
+        return levelRaise;
+    }
+
+    /** See levelFrom: how far over the sea's water this edge's water lies {@code along} blocks down its course. */
+    public int raiseAt(double along)
+    {
+        final short[] r = levelRaise;
+        if (r == null) return 0;
+        final float[] f = levelFrom;
+        int k = 0;
+        while (k + 1 < f.length && f[k + 1] <= along) k++;
+        return r[k];
+    }
+
+    /** See levelFrom: the raise at the edge's head end, its highest. */
+    public int headRaise()
+    {
+        return levelRaise == null ? 0 : levelRaise[0];
+    }
+
+    /** See levelFrom: the raise at the edge's drain end, its lowest. */
+    public int drainRaise()
+    {
+        return levelRaise == null ? 0 : levelRaise[levelRaise.length - 1];
+    }
+
     // Client-side constructor for networking
     public RiverGraphEdge(int width, boolean sourceEdge, int cachedDrainWidth, boolean delta, boolean deltaMain,
                           double flareRadius, double flareLength, double tipLength, double sourceX, double sourceZ,
-                          double drainX, double drainZ, double[] fractalSegments, double fractalNorm)
+                          double drainX, double drainZ, double[] fractalSegments, double fractalNorm, boolean breathes)
     {
+        this.breathes = breathes;
         this.source = new RiverInstance.Vertex(sourceX, sourceZ, 0, 0, 0); // Fake vertex
         this.drain = new RiverInstance.Vertex(drainX, drainZ, 0, 0, 0); // Fake vertex
         this.fractal = new RiverPathFractal(fractalSegments, fractalNorm);
@@ -184,13 +512,8 @@ public final class RiverGraphEdge
         this.sourceEdge = sourceEdge;
         this.drainEdge = null; // Doesn't matter for flow calculation on client
 
-        final int centerX = (int) Math.round(0.5 * (sourceX + drainX));
-        final int centerZ = (int) Math.round(0.5 * (sourceZ + drainZ));
-
-        this.minPartX = RiverPartition.blockToCell(centerX - affectingDistance());
-        this.minPartZ = RiverPartition.blockToCell(centerZ - affectingDistance());
-        this.maxPartX = RiverPartition.blockToCell(centerX + affectingDistance());
-        this.maxPartZ = RiverPartition.blockToCell(centerZ + affectingDistance());
+        this.centerX = (int) Math.round(0.5 * (sourceX + drainX));
+        this.centerZ = (int) Math.round(0.5 * (sourceZ + drainZ));
     }
 
     public RiverInstance.Vertex source()
@@ -259,7 +582,10 @@ public final class RiverGraphEdge
             drain().x(), drain().y(),
             exactX, exactZ
         );
-        return Mth.lerp(lerpFac, width, drainWidth());
+        final double even = Mth.lerp(lerpFac, width, drainWidth());
+        final double w = breathes ? even * breath(exactX, exactZ) : even;
+        final float[] b = braid;
+        return b == null ? w : com.AdamNew.dynamicwaters.RiverBraids.widen(this, b, w, exactX, exactZ);
     }
 
     /** The water radius of a delta's channel {@code width} wide - see {@link #delta}. */
@@ -290,7 +616,14 @@ public final class RiverGraphEdge
     public double maxWaterRadius()
     {
         if (delta) return Math.max(flareRadius, deltaWaterRadius(width));
-        return com.AdamNew.dynamicwaters.HydrologyManager.normalRiverWaterRadius(drainWidth());
+        return com.AdamNew.dynamicwaters.HydrologyManager.normalRiverWaterRadius(widestWidth());
+    }
+
+    /** The widest this edge is anywhere: its width at its drain (drainWidth), as a breathing river may swell it. */
+    public double widestWidth()
+    {
+        final double w = drainWidth() * (breathes ? BREATH_MOST : 1.0);
+        return braid == null ? w : com.AdamNew.dynamicwaters.RiverBraids.width(w);
     }
 
     /** See {@link #delta}. */

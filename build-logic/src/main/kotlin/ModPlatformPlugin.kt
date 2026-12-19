@@ -147,6 +147,8 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		val excluded = ctx.loader.excludedResources
 
 		val olderData = ctx.stonecutter.eval(ctx.currentMcVersion, "<1.20.5")
+
+		val newerData = ctx.stonecutter.eval(ctx.currentMcVersion, ">=1.21.2")
 		val forge = ctx.loader is Loader.Forge
 		tasks.named<ProcessResources>("processResources") {
 			dependsOn(tasks.named("stonecutterGenerate"), "kspKotlin")
@@ -162,6 +164,11 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 				filesMatching("data/*/recipe/*.json") {
 					path = path.replace("/recipe/", "/recipes/")
 					filter { line -> line.replace("\"id\":", "\"item\":") }
+				}
+			}
+			if (newerData) {
+				filesMatching("data/*/recipe/*.json") {
+					filter { line -> line.replace(Regex("\\{\\s*\"item\"\\s*:\\s*(\"[^\"]+\")\\s*}"), "\$1") }
 				}
 			}
 			if (forge) {

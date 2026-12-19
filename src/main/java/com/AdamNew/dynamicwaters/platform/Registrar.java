@@ -4,6 +4,7 @@ import com.AdamNew.dynamicwaters.DynamicWaters;
 import java.util.function.Supplier;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 
 public final class Registrar<T> {
     //? neoforge {
@@ -44,7 +45,7 @@ public final class Registrar<T> {
 
     public <I extends T> Supplier<I> register(String name, Supplier<? extends I> factory) {
         final I value = factory.get();
-        Registry.register(registry, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(DynamicWaters.MODID, name), value);
+        Registry.register(registry, ResourceLocation.fromNamespaceAndPath(DynamicWaters.MODID, name), value);
         return () -> value;
     }
 

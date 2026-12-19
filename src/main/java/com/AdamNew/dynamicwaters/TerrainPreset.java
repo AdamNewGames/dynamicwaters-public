@@ -31,10 +31,6 @@ public enum TerrainPreset {
         public boolean set() {
             return value.get() == to;
         }
-
-        private void apply() {
-            value.set(to);
-        }
     }
 
     private static final String LAB_PRESET = System.getProperty("dynamicwaters.labPreset");
@@ -71,11 +67,6 @@ public enum TerrainPreset {
             if (!s.set()) return false;
         }
         return true;
-    }
-
-    public void apply() {
-        for (Setting<?> s : settings) s.apply();
-        Config.LOWLAND_RIVER_LENGTH.save();
     }
 
     public boolean installed() {

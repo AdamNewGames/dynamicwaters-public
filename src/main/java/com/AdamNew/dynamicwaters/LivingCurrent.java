@@ -1,5 +1,6 @@
 package com.AdamNew.dynamicwaters;
 
+import com.AdamNew.dynamicwaters.platform.Nbt;
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -188,18 +189,42 @@ public final class LivingCurrent {
         if (before.getFluidState().is(FluidTags.WATER) && running(level, pos)) return true;
         final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         int asked = 0;
-        for (int dy = -1; dy <= 1; dy++) {
+        for (int[] d : ROUND) {
+            at.set(pos.getX() + d[0], pos.getY() + d[1], pos.getZ() + d[2]);
+            if (!level.getFluidState(at).is(FluidTags.WATER)) continue;
+            if (running(level, at)) return true;
+            if (++asked >= MOST_ASKED) return false;
+        }
+        return false;
+    }
+
+    private static final int[][] ROUND = roundOrder();
+    private static final int MOST_ASKED = 16;
+
+    private static int[][] roundOrder() {
+        final List<int[]> out = new ArrayList<>();
+
+        for (int pass = 0; pass < 2; pass++) {
             for (int dz = -1; dz <= 1; dz++) {
                 for (int dx = -1; dx <= 1; dx++) {
-                    if (dx == 0 && dy == 0 && dz == 0) continue;
-                    at.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz);
-                    if (!level.getFluidState(at).is(FluidTags.WATER)) continue;
-                    if (running(level, at)) return true;
-                    if (++asked >= 4) return false;
+                    if ((dx == 0 && dz == 0) || ((dx == 0 || dz == 0) != (pass == 0))) continue;
+                    out.add(new int[] {dx, 0, dz});
                 }
             }
         }
-        return false;
+
+        for (int dy = -1; dy <= 1; dy += 2) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dx = -1; dx <= 1; dx++) out.add(new int[] {dx, dy, dz});
+            }
+        }
+
+        for (int dz = -2; dz <= 2; dz++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) == 2) out.add(new int[] {dx, 0, dz});
+            }
+        }
+        return out.toArray(new int[0][]);
     }
 
     private static boolean running(ServerLevel level, BlockPos pos) {
@@ -261,7 +286,8 @@ public final class LivingCurrent {
             wasOff = false;
             DIRTY.addAll(data.changes.keySet());
         }
-        if (DIRTY.isEmpty() || WORKING.get() > 0 || level.getGameTime() - lastChange < SETTLE_TICKS) return;
+
+        if (DIRTY.isEmpty() || WORKING.get() > 0 || level.getGameTime() < lastChange + SETTLE_TICKS) return;
         startRound(level);
     }
 
@@ -273,33 +299,37 @@ public final class LivingCurrent {
 
     private static Map<Long, Field> sum() {
         if (WINS.isEmpty()) return Map.of();
+        final LongOpenHashSet keys = new LongOpenHashSet();
+        for (Win w : WINS) keys.addAll(w.chunks().keySet());
         final Map<Long, Field> sum = new HashMap<>();
-        for (Win w : WINS) {
-            for (Map.Entry<Long, Field> e : w.chunks().entrySet()) {
-                final Field had = sum.get(e.getKey());
-                if (had == null) {
-                    sum.put(e.getKey(), e.getValue());
-                } else {
-                    final Field f = e.getValue();
-                    final float[] scale = had.scale().clone(), turn = had.turn().clone();
-                    final float[] addX = had.addX().clone(), addZ = had.addZ().clone();
-                    final short[] top = had.top().clone();
-                    final byte[] depth = had.depth().clone();
-                    for (int i = 0; i < 256; i++) {
-                        scale[i] *= f.scale()[i];
-                        turn[i] += f.turn()[i];
-                        addX[i] += f.addX()[i];
-                        addZ[i] += f.addZ()[i];
-                        if (depth[i] <= 0) {
-                            top[i] = f.top()[i];
-                            depth[i] = f.depth()[i];
-                        }
-                    }
-                    sum.put(e.getKey(), new Field(scale, turn, addX, addZ, top, depth));
+        for (long key : keys) {
+            Win best = null;
+            int deepest = Integer.MIN_VALUE;
+            for (Win w : WINS) {
+                final int in = inside(w.group(), key);
+                if (in > deepest) {
+                    deepest = in;
+                    best = w;
                 }
             }
+            final Field f = best == null ? null : best.chunks().get(key);
+            if (f != null) sum.put(key, f);
         }
         return Map.copyOf(sum);
+    }
+
+    private static int inside(LongOpenHashSet group, long chunk) {
+        int cx0 = Integer.MAX_VALUE, cz0 = Integer.MAX_VALUE, cx1 = Integer.MIN_VALUE, cz1 = Integer.MIN_VALUE;
+        for (long c : group) {
+            cx0 = Math.min(cx0, ChunkPos.getX(c));
+            cz0 = Math.min(cz0, ChunkPos.getZ(c));
+            cx1 = Math.max(cx1, ChunkPos.getX(c));
+            cz1 = Math.max(cz1, ChunkPos.getZ(c));
+        }
+        final int x = (ChunkPos.getX(chunk) << 4) + 8, z = (ChunkPos.getZ(chunk) << 4) + 8;
+        final int x0 = (cx0 << 4) - HALO, z0 = (cz0 << 4) - HALO;
+        final int x1 = ((cx1 + 1) << 4) + HALO, z1 = ((cz1 + 1) << 4) + HALO;
+        return Math.min(Math.min(x - x0, x1 - x), Math.min(z - z0, z1 - z));
     }
 
     private static void startRound(ServerLevel level) {
@@ -746,8 +776,17 @@ public final class LivingCurrent {
         return 0.0;
     }
 
+    //? if >=26 {
+    /*    private static final net.minecraft.world.level.saveddata.SavedDataType<Data> TYPE =
+            new net.minecraft.world.level.saveddata.SavedDataType<>(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dynamicwaters", DATA_NAME), Data::new,
+                    CompoundTag.CODEC.xmap(Data::load, d -> d.save(new CompoundTag())), null);
+    *///?}
+
     private static Data data(ServerLevel level) {
-        //? if >=1.20.5 {
+        //? if >=26 {
+        /*return level.getDataStorage().computeIfAbsent(TYPE);
+        *///?} else if >=1.20.5 {
         return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), DATA_NAME);
         //?} else {
         /*return level.getDataStorage().computeIfAbsent(Data::load, Data::new, DATA_NAME);
@@ -757,30 +796,33 @@ public final class LivingCurrent {
     public static final class Data extends SavedData {
         final Long2ObjectOpenHashMap<Long2ByteOpenHashMap> changes = new Long2ObjectOpenHashMap<>();
 
-        //? if >=1.20.5 {
+        //? if >=1.20.5 && <26 {
         static Data load(CompoundTag tag, HolderLookup.Provider registries) {
         //?} else {
         /*static Data load(CompoundTag tag) {
         *///?}
             final Data data = new Data();
-            final ListTag list = tag.getList("Chunks", Tag.TAG_COMPOUND);
+            final ListTag list = Nbt.compounds(tag, "Chunks");
             for (int i = 0; i < list.size(); i++) {
-                final CompoundTag c = list.getCompound(i);
-                final long[] blocks = c.getLongArray("Blocks");
-                final byte[] kinds = c.getByteArray("Was");
+                final CompoundTag c = Nbt.compound(list, i);
+                final long[] blocks = Nbt.longArray(c, "Blocks");
+                final byte[] kinds = Nbt.byteArray(c, "Was");
                 if (blocks.length != kinds.length || blocks.length == 0) continue;
                 final Long2ByteOpenHashMap m = new Long2ByteOpenHashMap();
                 for (int k = 0; k < blocks.length; k++) m.put(blocks[k], kinds[k]);
-                data.changes.put(c.getLong("Chunk"), m);
+                data.changes.put(Nbt.getLong(c, "Chunk"), m);
             }
             return data;
         }
 
+        //? if >=1.20.5 && <26 {
         @Override
-        //? if >=1.20.5 {
         public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        //?} else {
+        //?} else if >=26 {
         /*public CompoundTag save(CompoundTag tag) {
+        *///?} else {
+        /*@Override
+        public CompoundTag save(CompoundTag tag) {
         *///?}
             final ListTag list = new ListTag();
             for (Long2ObjectMap.Entry<Long2ByteOpenHashMap> e : changes.long2ObjectEntrySet()) {

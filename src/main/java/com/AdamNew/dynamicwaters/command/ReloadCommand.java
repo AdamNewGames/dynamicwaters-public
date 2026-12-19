@@ -30,7 +30,7 @@ public final class ReloadCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("dynamicwaters").then(Commands.literal("reload")
-                .requires(source -> source.hasPermission(2))
+                .requires(source -> com.AdamNew.dynamicwaters.platform.Compat.hasPermission(source, 2))
                 .executes(context -> reload(context.getSource()))
                 .then(Commands.argument("radiusInChunks", IntegerArgumentType.integer(1, MOST))
                         .executes(context -> regenerate(context.getSource(),

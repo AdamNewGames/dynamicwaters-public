@@ -46,6 +46,8 @@ public class ChunkGeneratorMixin {
             CallbackInfo ci) {
         com.AdamNew.dynamicwaters.WaterfallCaves.carve(level, chunk);
         com.AdamNew.dynamicwaters.RiverArches.place(level, chunk);
+        com.AdamNew.dynamicwaters.RiverCaves.dress(level, chunk);
+        com.AdamNew.dynamicwaters.shore.SprayZone.lay(level, chunk, structureManager);
     }
 
     @Inject(method = "applyBiomeDecoration", at = @At("RETURN"))

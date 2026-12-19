@@ -56,7 +56,7 @@ final class RiverbankPaletteEditScreen extends com.AdamNew.dynamicwaters.client.
 
         final String name = nameBox != null ? nameBox.getValue() : draft.name;
         nameBox = box(left, 18, 96, name, "name", s -> draft.name = s.trim());
-        nameBox.setFilter(s -> s.length() <= 40);
+        nameBox.setMaxLength(40);
         box(left + 100, 18, fullW - 100, RiverbankPaletteDraft.joinList(draft.biomes), "biomes", s -> {
             draft.biomes.clear();
             draft.biomes.addAll(RiverbankPaletteDraft.parseList(s, false));
@@ -123,9 +123,9 @@ final class RiverbankPaletteEditScreen extends com.AdamNew.dynamicwaters.client.
         prevY = 70;
         prevW = this.width - 8 - prevX;
         prevH = addY - 4 - prevY;
-        addRenderableWidget(CycleButton.<Integer>builder(v -> Component.translatable("dynamicwaters.gui.banks.preview." + ShorePreview.MODES[v]))
+        addRenderableWidget(com.AdamNew.dynamicwaters.client.gui.Cycles.<Integer>of(
+                        v -> Component.translatable("dynamicwaters.gui.banks.preview." + ShorePreview.MODES[v]), previewMode)
                 .withValues(ShorePreview.RIVER, ShorePreview.STREAM, ShorePreview.LAKE)
-                .withInitialValue(previewMode)
                 .displayOnlyValue()
                 .withTooltip(v -> Tooltip.create(Component.translatable("dynamicwaters.gui.banks.previewMode.tooltip")))
                 .create(prevX, addY, Math.max(60, prevW - 84), 20, Component.translatable("dynamicwaters.gui.banks.previewMode"),
@@ -143,10 +143,9 @@ final class RiverbankPaletteEditScreen extends com.AdamNew.dynamicwaters.client.
                 v -> draft.shoreHeight = (int) Math.round(v)));
 
         final int by = this.height - 28;
-        addRenderableWidget(CycleButton.booleanBuilder(
+        addRenderableWidget(com.AdamNew.dynamicwaters.client.gui.Cycles.bool(
                         Component.translatable("dynamicwaters.gui.banks.styleOn").withStyle(ChatFormatting.GREEN),
-                        Component.translatable("dynamicwaters.gui.banks.styleOff").withStyle(ChatFormatting.RED))
-                .withInitialValue(draft.enabled)
+                        Component.translatable("dynamicwaters.gui.banks.styleOff").withStyle(ChatFormatting.RED), draft.enabled)
                 .displayOnlyValue()
                 .withTooltip(v -> Tooltip.create(Component.translatable("dynamicwaters.gui.banks.styleSwitch.tooltip")))
                 .create(left, by, 130, 20, Component.translatable("dynamicwaters.gui.banks.styleSwitch"),
@@ -239,7 +238,8 @@ final class RiverbankPaletteEditScreen extends com.AdamNew.dynamicwaters.client.
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+        if (this.minecraft.level == null) com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.backdrop(g, this.width, this.height, partialTick);
+        else super.renderBackground(g, mouseX, mouseY, partialTick);
         com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.tintWater(g, this.width, this.height);
     }
 

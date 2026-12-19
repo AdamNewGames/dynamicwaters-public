@@ -95,7 +95,7 @@ public class ModernBetaChunkGeneratorMixin {
                         }
                     }
 
-                    HydrologyManager.carveUnder(chunk, startX + x, startZ + z, carving, null, chunk.getMinBuildHeight());
+                    HydrologyManager.carveUnder(chunk, startX + x, startZ + z, carving, null, chunk.getMinBuildHeight(), false);
 
                     if (targetY > originalY + 4 && !carving.isWatershed) {
                         continue;
@@ -136,12 +136,34 @@ public class ModernBetaChunkGeneratorMixin {
         com.AdamNew.dynamicwaters.LakeHollows.clearChunkGround();
     }
 
+    //? if >=26 {
+    /*@Inject(method = "applyCarvers", at = @At("HEAD"), remap = false)
+    private void dynamicwaters$saveHeightsBeforeCarvers(WorldGenRegion level, long seed, RandomState randomState, net.minecraft.world.level.biome.BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunk, CallbackInfo ci) {
+        dynamicwaters$beforeCarvers(level, chunk, true);
+    }
+
+    @Inject(method = "applyCarvers", at = @At("RETURN"), remap = false)
+    private void dynamicwaters$repairRiverAfterCarvers(WorldGenRegion level, long seed, RandomState randomState, net.minecraft.world.level.biome.BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunk, CallbackInfo ci) {
+        dynamicwaters$repairRiver(level, randomState, chunk, true);
+    }
+    *///?} else {
     @Inject(method = {"applyCarvers", "m_213679_"}, at = @At("HEAD"), remap = false)
     private void dynamicwaters$saveHeightsBeforeCarvers(WorldGenRegion level, long seed, RandomState randomState, net.minecraft.world.level.biome.BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunk, net.minecraft.world.level.levelgen.GenerationStep.Carving step, CallbackInfo ci) {
+        dynamicwaters$beforeCarvers(level, chunk, step == net.minecraft.world.level.levelgen.GenerationStep.Carving.AIR || step == net.minecraft.world.level.levelgen.GenerationStep.Carving.LIQUID);
+    }
+
+    @Inject(method = {"applyCarvers", "m_213679_"}, at = @At("RETURN"), remap = false)
+    private void dynamicwaters$repairRiverAfterCarvers(WorldGenRegion level, long seed, RandomState randomState, net.minecraft.world.level.biome.BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunk, net.minecraft.world.level.levelgen.GenerationStep.Carving step, CallbackInfo ci) {
+        dynamicwaters$repairRiver(level, randomState, chunk, step == net.minecraft.world.level.levelgen.GenerationStep.Carving.AIR);
+    }
+    //?}
+
+    @org.spongepowered.asm.mixin.Unique
+    private void dynamicwaters$beforeCarvers(WorldGenRegion level, ChunkAccess chunk, boolean carved) {
         if (level.getLevel().dimension() != net.minecraft.world.level.Level.OVERWORLD) {
             return;
         }
-        if (step == net.minecraft.world.level.levelgen.GenerationStep.Carving.AIR || step == net.minecraft.world.level.levelgen.GenerationStep.Carving.LIQUID) {
+        if (carved) {
             int[][] heights = ORIGINAL_HEIGHT_CACHE.get();
 
             final int[] pre = HydrologyManager.takePreCarveHeights(chunk.getPos().toLong());
@@ -153,15 +175,15 @@ public class ModernBetaChunkGeneratorMixin {
         }
     }
 
-    @Inject(method = {"applyCarvers", "m_213679_"}, at = @At("RETURN"), remap = false)
-    private void dynamicwaters$repairRiverAfterCarvers(WorldGenRegion level, long seed, RandomState randomState, net.minecraft.world.level.biome.BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunk, net.minecraft.world.level.levelgen.GenerationStep.Carving step, CallbackInfo ci) {
+    @org.spongepowered.asm.mixin.Unique
+    private void dynamicwaters$repairRiver(WorldGenRegion level, RandomState randomState, ChunkAccess chunk, boolean carved) {
         if (level.getLevel().dimension() != net.minecraft.world.level.Level.OVERWORLD) {
             return;
         }
 
         HydrologyManager.setSeed(level.getLevel().getSeed());
 
-        if (step == net.minecraft.world.level.levelgen.GenerationStep.Carving.AIR) {
+        if (carved) {
             ChunkPos chunkPos = chunk.getPos();
             int startX = chunkPos.getMinBlockX();
             int startZ = chunkPos.getMinBlockZ();
@@ -252,6 +274,8 @@ public class ModernBetaChunkGeneratorMixin {
                             }
                         }
                     }
+
+                    HydrologyManager.carveUnder(chunk, startX + x, startZ + z, carving, null, chunk.getMinBuildHeight(), true);
                 }
             }
             com.AdamNew.dynamicwaters.LakeHollows.clearChunkGround();

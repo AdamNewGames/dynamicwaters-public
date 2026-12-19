@@ -50,9 +50,10 @@ public final class RiverPartition
      */
     public void insert(RiverGraphEdge edge)
     {
-        for (int px = edge.minPartX; px <= edge.maxPartX; px++)
+        final int reach = edge.reach(), maxPartX = blockToCell(edge.centerX + reach), maxPartZ = blockToCell(edge.centerZ + reach);
+        for (int px = blockToCell(edge.centerX - reach); px <= maxPartX; px++)
         {
-            for (int pz = edge.minPartZ; pz <= edge.maxPartZ; pz++)
+            for (int pz = blockToCell(edge.centerZ - reach); pz <= maxPartZ; pz++)
             {
                 cells.compute(cellKey(px, pz), (k, old) -> {
                     if (old == null) return List.of(edge);

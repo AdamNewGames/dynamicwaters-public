@@ -119,6 +119,8 @@ public final class MountainRegionStore {
         d.writeDouble(scale.mountainDepth());
         // ...and how far its lowland rivers reach inland (WorldShape.length), which the mountain rivers end in.
         d.writeUTF(com.AdamNew.dynamicwaters.river.RiverNetworkBuilder.length().name());
+        // ...and how they are laid out (WorldShape.style).
+        d.writeUTF(com.AdamNew.dynamicwaters.river.RiverNetworkBuilder.style().name());
 
         Path cfg = Platform.configDir()
                 .resolve("dynamicwaters-common.toml");

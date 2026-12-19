@@ -188,6 +188,24 @@ public final class MountainRiverScheduler {
         com.mojang.logging.LogUtils.getLogger().info("Async Rivers: mountain river regions will be built on {} worker thread(s).", threads);
     }
 
+    /** Runs {@code task} on the same threads; false where there are none. */
+    public static boolean run(Runnable task) {
+        final ExecutorService pool = workers;
+        if (pool == null || pool.isShutdown()) return false;
+        try {
+            pool.execute(() -> {
+                try {
+                    task.run();
+                } catch (Throwable t) {
+                    com.mojang.logging.LogUtils.getLogger().warn("Dynamic Waters: a river task failed", t);
+                }
+            });
+            return true;
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            return false;
+        }
+    }
+
     public static synchronized void stop() {
         if (workers != null) {
             workers.shutdownNow();

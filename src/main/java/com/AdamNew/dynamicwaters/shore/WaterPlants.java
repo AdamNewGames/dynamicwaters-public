@@ -240,8 +240,9 @@ public final class WaterPlants {
 
     static int kindOf(HydrologyManager.RiverCarving c) {
         if (c.isLake || c.oxbow) return WaterPlantSet.LAKE;
-        if (c.isMountainRiver || c.isWatershed) return WaterPlantSet.MOUNTAIN;
-        if (c.isMainRiverWater) return WaterPlantSet.LOWLAND;
+        if (c.isMountainRiver || c.isWatershed) return c.atSea ? -1 : WaterPlantSet.MOUNTAIN;
+
+        if (c.isMainRiverWater) return c.atSea ? -1 : WaterPlantSet.LOWLAND;
         return -1;
     }
 
@@ -308,7 +309,8 @@ public final class WaterPlants {
     }
 
     private static boolean frozen(ChunkAccess chunk, BlockPos pos) {
-        return chunk.getNoiseBiome(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2).value().coldEnoughToSnow(pos);
+        return com.AdamNew.dynamicwaters.platform.Compat.coldEnoughToSnow(
+                chunk.getNoiseBiome(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2).value(), pos);
     }
 
     private static boolean still(BlockState s) {

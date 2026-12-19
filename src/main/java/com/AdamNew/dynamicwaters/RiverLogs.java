@@ -99,7 +99,10 @@ public final class RiverLogs {
         surface(chunk, pos, ground, water, mountain, at);
         final int start = (int) (hash >>> 3) & 15;
         final boolean xFirst = (hash & 1L) == 0L;
-        final Row row = new Row(level, chunk, pos, ground, water, mountain ? Integer.MIN_VALUE : level.getSeaLevel() - 1, hash, at);
+
+        final int lowland = mountain ? Integer.MIN_VALUE
+                : HydrologyManager.lowlandWaterY(pos.getMiddleBlockX() + 0.5, pos.getMiddleBlockZ() + 0.5, level.getSeaLevel());
+        final Row row = new Row(level, chunk, pos, ground, water, lowland, hash, at);
         for (int pass = 0; pass < 2; pass++) {
             row.alongX = (pass == 0) == xFirst;
 
@@ -210,8 +213,8 @@ public final class RiverLogs {
                 if (!state.isAir() && (!state.canBeReplaced() || state.getBlock() instanceof DoublePlantBlock)) return false;
             }
             final BlockState wood = wood(chunk, pos, y, at).setValue(RotatedPillarBlock.AXIS, alongX ? Direction.Axis.X : Direction.Axis.Z);
-            final boolean cold = chunk.getNoiseBiome(QuartPos.fromBlock(x(a)), QuartPos.fromBlock(y), QuartPos.fromBlock(z(a)))
-                    .value().coldEnoughToSnow(at.set(ax, y, az));
+            final boolean cold = com.AdamNew.dynamicwaters.platform.Compat.coldEnoughToSnow(chunk.getNoiseBiome(
+                    QuartPos.fromBlock(x(a)), QuartPos.fromBlock(y), QuartPos.fromBlock(z(a))).value(), at.set(ax, y, az));
             for (int i = from; i <= to; i++) {
                 chunk.setBlockState(at.set(x(i), y, z(i)), wood, false);
                 if (cold || HashCommon.mix(hash + i) % MOSS_ONE_IN != 0) continue;
@@ -234,8 +237,9 @@ public final class RiverLogs {
                 if (name.endsWith("_log") && !name.startsWith("stripped_")) return state.getBlock().defaultBlockState();
             }
         }
-        final boolean cold = chunk.getNoiseBiome(QuartPos.fromBlock(pos.getMinBlockX()), QuartPos.fromBlock(y),
-                QuartPos.fromBlock(pos.getMinBlockZ())).value().coldEnoughToSnow(at.set(pos.getMinBlockX(), y, pos.getMinBlockZ()));
+        final boolean cold = com.AdamNew.dynamicwaters.platform.Compat.coldEnoughToSnow(chunk.getNoiseBiome(
+                QuartPos.fromBlock(pos.getMinBlockX()), QuartPos.fromBlock(y), QuartPos.fromBlock(pos.getMinBlockZ())).value(),
+                at.set(pos.getMinBlockX(), y, pos.getMinBlockZ()));
         return (cold ? Blocks.SPRUCE_LOG : Blocks.OAK_LOG).defaultBlockState();
     }
 }

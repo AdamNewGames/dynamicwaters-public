@@ -30,6 +30,7 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 import org.jetbrains.annotations.Nullable;
 
+import com.AdamNew.dynamicwaters.river.LongRivers;
 import com.AdamNew.dynamicwaters.river.RiverFlow;
 
 import com.AdamNew.dynamicwaters.river.RiverMathUtils;
@@ -51,6 +52,14 @@ public final class MainRivers
 
     private static volatile RiverNetworkBuilder.LandGrid land = new RiverNetworkBuilder.LandGrid();
     private static volatile ConcurrentHashMap<Long, CompletableFuture<List<RiverGraphEdge>>> building = new ConcurrentHashMap<>();
+
+    private static volatile Longs longs = new Longs();
+
+    private static final class Longs
+    {
+        final ConcurrentHashMap<Long, CompletableFuture<java.util.Optional<LongRivers.Trunk>>> trunks = new ConcurrentHashMap<>();
+        final ConcurrentHashMap<Long, CompletableFuture<RiverNetworkBuilder.LongSystem>> systems = new ConcurrentHashMap<>();
+    }
 
     private static long regionKey(int rx, int rz)
     {
@@ -109,13 +118,14 @@ public final class MainRivers
         grown = new ConcurrentHashMap<>();
         land = new RiverNetworkBuilder.LandGrid();
         building = new ConcurrentHashMap<>();
+        longs = new Longs();
         inFlight = ConcurrentHashMap.newKeySet();
     }
 
     public static void prefetchAround(int blockX, int blockZ,
         ChunkGenerator generator, LevelHeightAccessor level, RandomState randomState)
     {
-        if (!com.AdamNew.dynamicwaters.Config.dynamicNormalRivers()) return;
+        if (!com.AdamNew.dynamicwaters.Config.dynamicNormalRivers() || !HydrologyManager.terrainRivers()) return;
 
         final int homeRx = Math.floorDiv(blockX, REGION_SIZE);
         final int homeRz = Math.floorDiv(blockZ, REGION_SIZE);
@@ -149,6 +159,23 @@ public final class MainRivers
         return regionCache.size();
     }
 
+    public static boolean builtAround(double x, double z)
+    {
+        if (!com.AdamNew.dynamicwaters.Config.dynamicNormalRivers() || !HydrologyManager.terrainRivers()) return true;
+        final int homeRx = Math.floorDiv((int) Math.floor(x), REGION_SIZE);
+        final int homeRz = Math.floorDiv((int) Math.floor(z), REGION_SIZE);
+        final int radius = queryRadius();
+        final ConcurrentHashMap<Long, List<RiverGraphEdge>> cache = regionCache;
+        for (int drx = -radius; drx <= radius; drx++)
+        {
+            for (int drz = -radius; drz <= radius; drz++)
+            {
+                if (!cache.containsKey(regionKey(homeRx + drx, homeRz + drz))) return false;
+            }
+        }
+        return true;
+    }
+
     public static List<RiverGraphEdge> builtRegion(int rx, int rz) {
         return regionCache.get(regionKey(rx, rz));
     }
@@ -163,10 +190,13 @@ public final class MainRivers
 
         if (generator == null || randomState == null) return java.util.Collections.emptyList();
 
+        if (!HydrologyManager.terrainRivers()) return java.util.Collections.emptyList();
+
         final ConcurrentHashMap<Long, CompletableFuture<List<RiverGraphEdge>>> builds = building;
 
         final ConcurrentHashMap<Long, CompletableFuture<RiverNetworkBuilder.Raw>> rivers = grown;
         final RiverNetworkBuilder.LandGrid ground = land;
+        final Longs far = longs;
         final CompletableFuture<List<RiverGraphEdge>> mine = new CompletableFuture<>();
         final CompletableFuture<List<RiverGraphEdge>> theirs = builds.putIfAbsent(key, mine);
         if (theirs != null) return theirs.join();
@@ -174,7 +204,7 @@ public final class MainRivers
         try
         {
             HydrologyManager.setGeneratingRivers(true);
-            final RiverNetworkBuilder.Raw own = grow(rivers, ground, rx, rz, generator, randomState);
+            final RiverNetworkBuilder.Raw own = grow(rivers, ground, far, rx, rz, generator, randomState);
             final int rings = RiverNetworkBuilder.neighbourRings(REGION_SIZE);
             final RiverNetworkBuilder.Raw[] around = new RiverNetworkBuilder.Raw[(2 * rings + 1) * (2 * rings + 1) - 1];
             int n = 0;
@@ -182,11 +212,24 @@ public final class MainRivers
             {
                 for (int dz = -rings; dz <= rings; dz++)
                 {
-                    if (dx != 0 || dz != 0) around[n++] = grow(rivers, ground, rx + dx, rz + dz, generator, randomState);
+                    if (dx != 0 || dz != 0) around[n++] = grow(rivers, ground, far, rx + dx, rz + dz, generator, randomState);
                 }
             }
-            final List<RiverGraphEdge> edges = RiverNetworkBuilder.generate(rx, rz, worldSeed,
-                generator, randomState, own, around);
+            final List<RiverNetworkBuilder.LongSystem> systems = systemsNear(far, ground, rx, rz, generator, randomState);
+            List<RiverGraphEdge> edges = RiverNetworkBuilder.generate(rx, rz, worldSeed,
+                generator, randomState, own, around, systems);
+            if (!systems.isEmpty())
+            {
+                edges = new java.util.ArrayList<>(edges);
+                for (RiverNetworkBuilder.LongSystem s : systems)
+                {
+                    for (RiverGraphEdge e : s.edges())
+                    {
+                        if (Math.floorDiv(Mth.floor(e.source().x()), REGION_SIZE) == rx
+                            && Math.floorDiv(Mth.floor(e.source().y()), REGION_SIZE) == rz) edges.add(e);
+                    }
+                }
+            }
             final List<RiverGraphEdge> published = publish(cache, key, edges);
             mine.complete(published);
             builds.remove(key, mine);
@@ -205,7 +248,7 @@ public final class MainRivers
     }
 
     private static RiverNetworkBuilder.Raw grow(ConcurrentHashMap<Long, CompletableFuture<RiverNetworkBuilder.Raw>> all,
-        RiverNetworkBuilder.LandGrid ground, int rx, int rz, ChunkGenerator generator, RandomState randomState)
+        RiverNetworkBuilder.LandGrid ground, Longs far, int rx, int rz, ChunkGenerator generator, RandomState randomState)
     {
         final long key = regionKey(rx, rz);
         final CompletableFuture<RiverNetworkBuilder.Raw> mine = new CompletableFuture<>();
@@ -213,10 +256,113 @@ public final class MainRivers
         if (theirs != null) return theirs.join();
         try
         {
+            final int halo = RiverNetworkBuilder.halo(), side = REGION_SIZE + 2 * halo;
+            final int x0 = rx * REGION_SIZE - halo, z0 = rz * REGION_SIZE - halo;
             final RiverNetworkBuilder.Raw raw = RiverNetworkBuilder.grow(rx, rz, worldSeed, REGION_SIZE,
-                generator, randomState, ground);
+                generator, randomState, ground, trunksOver(far, ground, x0, z0, x0 + side, z0 + side, generator, randomState));
             mine.complete(raw);
             return raw;
+        }
+        catch (Throwable t)
+        {
+            all.remove(key, mine);
+            mine.completeExceptionally(t);
+            throw t;
+        }
+    }
+
+    private static List<LongRivers.Trunk> trunksOver(Longs far, RiverNetworkBuilder.LandGrid ground, int x0, int z0, int x1, int z1,
+        ChunkGenerator generator, RandomState randomState)
+    {
+        final Config.LongRivers often = RiverNetworkBuilder.longRivers();
+        if (often == Config.LongRivers.OFF || generator == null || randomState == null) return List.of();
+        final List<LongRivers.Trunk> out = new java.util.ArrayList<>();
+        for (int cx = LongRivers.cellOf(x0, worldSeed); cx <= LongRivers.cellOf(x1, worldSeed); cx++)
+        {
+            for (int cz = LongRivers.cellOf(z0, worldSeed); cz <= LongRivers.cellOf(z1, worldSeed); cz++)
+            {
+                trunkOf(far, ground, cx, cz, often, generator, randomState).ifPresent(out::add);
+            }
+        }
+        return out;
+    }
+
+    private static java.util.Optional<LongRivers.Trunk> trunkOf(Longs far, RiverNetworkBuilder.LandGrid ground, int cx, int cz,
+        Config.LongRivers often, ChunkGenerator generator, RandomState randomState)
+    {
+        return once(far.trunks, regionKey(cx, cz), () -> java.util.Optional.ofNullable(
+            LongRivers.find(cx, cz, worldSeed, often, ground, generator, randomState)));
+    }
+
+    public static double[] nearestLong(LongRivers.Sight what, double x, double z, int rings, ChunkGenerator generator,
+        RandomState randomState)
+    {
+        final Config.LongRivers often = RiverNetworkBuilder.longRivers();
+        if (often == Config.LongRivers.OFF || !HydrologyManager.terrainRivers()) return null;
+        final Longs far = longs;
+        final RiverNetworkBuilder.LandGrid ground = land;
+        final int hx = LongRivers.cellOf(Mth.floor(x), worldSeed), hz = LongRivers.cellOf(Mth.floor(z), worldSeed);
+        final boolean wasGenerating = HydrologyManager.isGeneratingRivers();
+        double[] best = null;
+        double bestSq = Double.MAX_VALUE;
+        try
+        {
+            HydrologyManager.setGeneratingRivers(true);
+            for (int ring = 0; ring <= rings; ring++)
+            {
+                final double in = Math.min(
+                    Math.min(x - LongRivers.startOf(hx - ring + 1, worldSeed), LongRivers.startOf(hx + ring, worldSeed) - x),
+                    Math.min(z - LongRivers.startOf(hz - ring + 1, worldSeed), LongRivers.startOf(hz + ring, worldSeed) - z));
+                if (best != null && ring > 0 && Math.sqrt(bestSq) <= in) break;
+                for (int cx = hx - ring; cx <= hx + ring; cx++)
+                {
+                    for (int cz = hz - ring; cz <= hz + ring; cz++)
+                    {
+                        if (Math.max(Math.abs(cx - hx), Math.abs(cz - hz)) != ring) continue;
+                        final LongRivers.Trunk t = trunkOf(far, ground, cx, cz, often, generator, randomState).orElse(null);
+                        final double[] at = t == null ? null : LongRivers.nearest(t, what, x, z);
+                        if (at == null) continue;
+                        final double d = (at[0] - x) * (at[0] - x) + (at[1] - z) * (at[1] - z);
+                        if (d >= bestSq) continue;
+                        bestSq = d;
+                        best = at;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            HydrologyManager.setGeneratingRivers(wasGenerating);
+        }
+        return best;
+    }
+
+    private static List<RiverNetworkBuilder.LongSystem> systemsNear(Longs far, RiverNetworkBuilder.LandGrid ground, int rx, int rz,
+        ChunkGenerator generator, RandomState randomState)
+    {
+        final int reach = RiverNetworkBuilder.longReach(), out = reach + RiverNetworkBuilder.LONG_ROOM;
+        final int x0 = rx * REGION_SIZE, z0 = rz * REGION_SIZE, x1 = x0 + REGION_SIZE, z1 = z0 + REGION_SIZE;
+        final List<RiverNetworkBuilder.LongSystem> near = new java.util.ArrayList<>();
+        for (LongRivers.Trunk t : trunksOver(far, ground, x0 - out, z0 - out, x1 + out, z1 + out, generator, randomState))
+        {
+            final int[] b = RiverNetworkBuilder.longBox(t);
+            if (b[0] > x1 + reach || b[2] < x0 - reach || b[1] > z1 + reach || b[3] < z0 - reach) continue;
+            near.add(once(far.systems, regionKey(t.cellX(), t.cellZ()), () -> RiverNetworkBuilder.growLong(t,
+                trunksOver(far, ground, b[0], b[1], b[2], b[3], generator, randomState), worldSeed, generator, randomState, ground)));
+        }
+        return near;
+    }
+
+    private static <T> T once(ConcurrentHashMap<Long, CompletableFuture<T>> all, long key, java.util.function.Supplier<T> work)
+    {
+        final CompletableFuture<T> mine = new CompletableFuture<>();
+        final CompletableFuture<T> theirs = all.putIfAbsent(key, mine);
+        if (theirs != null) return theirs.join();
+        try
+        {
+            final T value = work.get();
+            mine.complete(value);
+            return value;
         }
         catch (Throwable t)
         {
@@ -308,7 +454,7 @@ public final class MainRivers
         int version, cx, cz;
 
         RiverPartition askedPartition;
-        int askedVersion, askedX, askedZ;
+        int askedVersion, askedX, askedZ, asked;
         RiverGraphEdge[] edges = new RiverGraphEdge[0];
         int count;
 
@@ -388,6 +534,8 @@ public final class MainRivers
         }
     }
 
+    private static final int FILL_ASKS = 3;
+
     private static final double CHUNK_SLACK = 1.0E-3;
 
     private static final ThreadLocal<ChunkNearest> CHUNK_NEAREST = ThreadLocal.withInitial(ChunkNearest::new);
@@ -430,12 +578,15 @@ public final class MainRivers
         final int version = p.version();
         if (chunk.partition != p || chunk.version != version || chunk.cx != bx >> 4 || chunk.cz != bz >> 4)
         {
-            if (chunk.askedPartition == p && chunk.askedVersion == version && chunk.askedX == bx >> 4 && chunk.askedZ == bz >> 4)
+            final boolean same = chunk.askedPartition == p && chunk.askedVersion == version && chunk.askedX == bx >> 4
+                    && chunk.askedZ == bz >> 4;
+            if (same && chunk.asked + 1 >= FILL_ASKS)
             {
                 chunk.fill(p, bx >> 4, bz >> 4);
             }
             else
             {
+                chunk.asked = same ? chunk.asked + 1 : 1;
                 chunk.askedPartition = p;
                 chunk.askedVersion = version;
                 chunk.askedX = bx >> 4;

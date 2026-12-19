@@ -40,6 +40,7 @@ public record SyncMainRiversPacket(int regionX, int regionZ, List<RiverGraphEdge
             int cachedDrainWidth = buffer.readInt();
             boolean delta = buffer.readBoolean();
             boolean deltaMain = buffer.readBoolean();
+            boolean breathes = buffer.readBoolean();
             double flareRadius = buffer.readDouble();
             double flareLength = buffer.readDouble();
             double tipLength = buffer.readDouble();
@@ -59,8 +60,23 @@ public record SyncMainRiversPacket(int regionX, int regionZ, List<RiverGraphEdge
             RiverGraphEdge edge = new RiverGraphEdge(
                 width, sourceEdge, cachedDrainWidth, delta, deltaMain, flareRadius, flareLength, tipLength,
                 sourceX, sourceZ, drainX, drainZ,
-                fractalSegments, fractalNorm
+                fractalSegments, fractalNorm, breathes
             );
+
+            final int runs = buffer.readInt();
+            if (runs > 0) {
+                final float[] from = new float[runs];
+                final short[] raise = new short[runs];
+                for (int k = 0; k < runs; k++) {
+                    from[k] = buffer.readFloat();
+                    raise[k] = buffer.readShort();
+                }
+                edge.setLevels(from, raise);
+            }
+
+            if (buffer.readBoolean()) {
+                edge.setBraid(new float[] { buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat() });
+            }
             edges.add(edge);
         }
 
@@ -85,6 +101,7 @@ public record SyncMainRiversPacket(int regionX, int regionZ, List<RiverGraphEdge
             buffer.writeInt(edge.drainEdge() == null ? edge.width : edge.drainEdge().width);
             buffer.writeBoolean(edge.delta());
             buffer.writeBoolean(edge.deltaMain());
+            buffer.writeBoolean(edge.breathes());
             buffer.writeDouble(edge.flareRadius());
             buffer.writeDouble(edge.flareLength());
             buffer.writeDouble(edge.tipLength());
@@ -100,6 +117,22 @@ public record SyncMainRiversPacket(int regionX, int regionZ, List<RiverGraphEdge
                 buffer.writeDouble(segments[j]);
             }
             buffer.writeDouble(edge.fractal().getNorm());
+            final float[] from = edge.levelFrom();
+            final short[] raise = edge.levelRaise();
+            if (from == null || raise == null) {
+                buffer.writeInt(0);
+            } else {
+                buffer.writeInt(raise.length);
+                for (int k = 0; k < raise.length; k++) {
+                    buffer.writeFloat(from[k]);
+                    buffer.writeShort(raise[k]);
+                }
+            }
+            final float[] braid = edge.braid();
+            buffer.writeBoolean(braid != null);
+            if (braid != null) {
+                for (float f : braid) buffer.writeFloat(f);
+            }
         }
     }
 

@@ -33,7 +33,11 @@ public abstract class LevelLoadingScreenMixin extends Screen {
         return dynamicwaters$slowTerrain;
     }
 
+    //? if >=26 {
+    /*@Inject(method = "extractRenderState", at = @At("TAIL"))
+    *///?} else {
     @Inject(method = "render", at = @At("TAIL"))
+    //?}
     private void renderDynamicWatersProgress(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         final String slow = dynamicwaters$slowTerrainText();
         if (!slow.isEmpty()) {

@@ -17,7 +17,7 @@ public final class FlowZonesCommand {
 
     public static LiteralArgumentBuilder<CommandSourceStack> build() {
         return Commands.literal("flowzones")
-                .requires(source -> source.hasPermission(2))
+                .requires(source -> com.AdamNew.dynamicwaters.platform.Compat.hasPermission(source, 2))
                 .then(Commands.literal("list").executes(context -> list(context.getSource())))
                 .then(Commands.literal("remove")
                         .then(Commands.argument("id", IntegerArgumentType.integer(1))
@@ -40,8 +40,8 @@ public final class FlowZonesCommand {
                             zone.minX(), zone.minZ(), zone.maxX(), zone.maxZ(), FlowZones.describe(zone.direction(), zone.speed()))
                     .withStyle(style -> style
                             .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, teleport))
-                            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                                    Component.translatable("commands.dynamicwaters.flowzones.teleport"))));
+                            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable(
+                                    "commands.dynamicwaters.flowzones.teleport"))));
             source.sendSuccess(() -> line, false);
         }
         return zones.size();

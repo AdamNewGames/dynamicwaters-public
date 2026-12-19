@@ -121,7 +121,11 @@ public final class WaterPlant {
         final BlockState state;
         final boolean ownState = raw.contains("[");
         try {
+            //? if >=26 {
+            /*state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, raw, false).blockState();
+            *///?} else {
             state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), raw, false).blockState();
+            //?}
         } catch (Exception ex) {
             LOG.warn("Dynamic Waters: water plants {}: \"{}\" in \"{}\" is not a block: {}", source, raw, list, ex.getMessage());
             return null;

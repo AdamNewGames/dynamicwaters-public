@@ -1,0 +1,11 @@
+{
+  "values": [
+    { "id": "#c:is_underground", "required": false },
+    { "id": "#c:underground", "required": false },
+    { "id": "#forge:is_underground", "required": false },
+    { "id": "#still_life:is_caves", "required": false },
+    { "id": "minecraft:lush_caves", "required": false },
+    { "id": "minecraft:dripstone_caves", "required": false },
+    { "id": "minecraft:deep_dark", "required": false }
+  ]
+}

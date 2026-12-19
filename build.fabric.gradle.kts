@@ -4,12 +4,44 @@ plugins {
 }
 
 stonecutter {
+	replacements.string(current.parsed < "1.21") {
+		replace("ResourceLocation.fromNamespaceAndPath(", "new ResourceLocation(")
+		replace("ResourceLocation.parse(", "new ResourceLocation(")
+		replace("ResourceLocation.withDefaultNamespace(", "new ResourceLocation(")
+		replace("net.neoforged.neoforge.common.ModConfigSpec", "net.minecraftforge.common.ForgeConfigSpec")
+		replace("ModConfigSpec", "ForgeConfigSpec")
+		replace("Properties.ofFullCopy(", "Properties.copy(")
+		replace(".openPath(RiverbankPalettes.userFolder())", ".openFile(RiverbankPalettes.userFolder().toFile())")
+		replace(".openPath(WaterPlantSets.userFolder())", ".openFile(WaterPlantSets.userFolder().toFile())")
+	}
 	replacements.string(current.parsed >= "1.21.11") {
+		replace("ResourceLocation.fromNamespaceAndPath(", "Identifier.fromNamespaceAndPath(")
+		replace("ResourceLocation.parse(", "Identifier.parse(")
+		replace("ResourceLocation.withDefaultNamespace(", "Identifier.withDefaultNamespace(")
 		replace("ResourceLocation", "Identifier")
 		replace("location()", "identifier()")
 	}
 	replacements.string(current.parsed >= "26.1.2") {
 		replace("FabricDataOutput", "FabricPackOutput")
+	}
+
+	replacements.string(current.parsed >= "26") {
+		replace("ServerEntityWorldChangeEvents", "ServerEntityLevelChangeEvents")
+		replace("AFTER_PLAYER_CHANGE_WORLD", "AFTER_PLAYER_CHANGE_LEVEL")
+		replace("ServerWorldEvents", "ServerLevelEvents")
+		replace("END_WORLD_TICK", "END_LEVEL_TICK")
+		replace("ParticleFactoryRegistry", "ParticleProviderRegistry")
+		replace("PayloadTypeRegistry.playS2C()", "PayloadTypeRegistry.clientboundPlay()")
+		replace("Screens.getButtons(", "Screens.getWidgets(")
+
+		replace("ServerChunkEvents.CHUNK_LOAD.register(SpawningEvents::onChunkLoad);",
+			"ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> SpawningEvents.onChunkLoad(level, chunk));")
+
+		replace("net.minecraft.world.entity.EntityType.SALMON", "net.minecraft.world.entity.EntityTypes.SALMON")
+		replace("net.minecraft.world.entity.EntityType.COD", "net.minecraft.world.entity.EntityTypes.COD")
+		replace("net.minecraft.world.entity.EntityType.SQUID", "net.minecraft.world.entity.EntityTypes.SQUID")
+		replace("net.minecraft.world.entity.EntityType.GLOW_SQUID", "net.minecraft.world.entity.EntityTypes.GLOW_SQUID")
+		replace("net.minecraft.world.entity.EntityType.DROWNED", "net.minecraft.world.entity.EntityTypes.DROWNED")
 	}
 }
 
@@ -43,8 +75,14 @@ loom {
 	runs.named("client") {
 		client()
 		generateRunConfig.set(true)
-		runDirectory.set(layout.projectDirectory.dir("run"))
+
+		runDirectory.set(layout.projectDirectory.dir(providers.gradleProperty("clientDir").getOrElse("run")))
 		programArguments.add("--username=Dev")
+
+		providers.gradleProperty("quickPlay").orNull?.let {
+			programArguments.add("--quickPlaySingleplayer")
+			programArguments.add(it)
+		}
 		jvmArguments.addAll(devJvmArgs)
 		displayName.set("Fabric Client")
 	}

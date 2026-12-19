@@ -273,7 +273,7 @@ public final class RiverSounds {
                     .append(Math.round(w));
             for (WaterSound sound : PLAYING.get(kind)) {
                 sb.append(String.format(" [%s %.0f %.0f %.0f d%.0f vol %.2f->%.2f %s]",
-                        sound.recording.getLocation().getPath(), sound.getX(), sound.getY(), sound.getZ(),
+                        sound.getLocation().getPath(), sound.getX(), sound.getY(), sound.getZ(),
                         Math.sqrt(sq(sound.getX() - px, sound.getY() - py, sound.getZ() - pz)), sound.loudness(),
                         sound.aimVolume, manager.isActive(sound) ? "on" : "OFF"));
             }
@@ -350,8 +350,7 @@ public final class RiverSounds {
             }
             final double speed = Math.sqrt(speedSq);
 
-            final int lowland = Math.abs(at.getY() - (HydrologyManager.getSeaLevel() - 1)) > 2 ? 0
-                    : HydrologyManager.lowlandWaterSound(x + 0.5D, z + 0.5D, STREAM_WIDTH);
+            final int lowland = HydrologyManager.lowlandWaterSound(x + 0.5D, z + 0.5D, at.getY(), STREAM_WIDTH);
             final Kind kind = lowland == 2 ? Kind.NARROW_RIVER : lowland == 1 ? Kind.RIVER
                     : widthAcross(level, at, flow) <= STREAM_WIDTH ? Kind.STREAM : Kind.RIVER;
             count(kind, x, at.getY(), z, 0.4D + speed);

@@ -2,16 +2,20 @@
 
 A mod that adds realistic river hydrology to Minecraft.
 
-Dynamic Waters reworks water in world generation: mountain rivers routed over the real terrain, lowland rivers with
-deltas, mountain lakes, riverbanks and river currents, with foam and mist on the water. It runs on NeoForge and Fabric
-for Minecraft 1.21.1 and on Forge for 1.20.1.
+![A lowland river in its canyon, with mountain streams falling in over the cliffs](docs/dynamicwaters.jpg)
+
+Dynamic Waters reworks water in world generation. Lowland rivers find their way over low ground, run at the height of
+the land and come down from it in waterfalls and rapids, and now and then one runs for thousands of blocks to the sea.
+Mountain rivers are routed over the real terrain into lakes, gorges and caves. Riverbanks, deltas and river currents
+come with them, with foam, mist and the sound of running water. It runs on NeoForge and Fabric for Minecraft 26.2 and
+1.21.1, and on Forge and Fabric for 1.20.1.
 
 ## Building
 
 One source tree builds every version with [Stonecutter](https://stonecutter.kikugie.dev). Gradle needs Java 25.
 
 ```
-./gradlew :1.21.1-neoforge:build :1.21.1-fabric:build :1.20.1-forge:build -x javadoc -x javadocJar
+./gradlew :26.2-neoforge:build :26.2-fabric:build :1.21.1-neoforge:build :1.21.1-fabric:build :1.20.1-forge:build :1.20.1-fabric:build -x javadoc -x javadocJar
 ```
 
 Each jar is written to `versions/<version>/build/libs`. Replace `build` with `runClient` to start the game.

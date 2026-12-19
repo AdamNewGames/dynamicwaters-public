@@ -23,7 +23,8 @@ public final class MountainRiverBiome {
     }
 
     public static boolean wanted(WorldGenLevel level) {
-        return (Config.MOUNTAIN_RIVER_BIOME.get() || Config.LAKE_BIOME.get()) && Config.ENABLE_watersheds.get()
+        return (Config.ENABLE_watersheds.get() ? Config.MOUNTAIN_RIVER_BIOME.get() || Config.LAKE_BIOME.get()
+                : Config.LAKE_BIOME.get() && HydrologyManager.headLakes())
                 && Config.dynamicNormalRivers() && HydrologyManager.riversIn(level.getLevel());
     }
 
@@ -35,6 +36,8 @@ public final class MountainRiverBiome {
         final Holder<Biome>[] biome = new Holder[16];
         final int[] from = new int[16], to = new int[16];
         final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        final boolean mountains = Config.ENABLE_watersheds.get();
+        final net.minecraft.server.level.ServerChunkCache source = level.getLevel().getChunkSource();
         int lowest = Integer.MAX_VALUE, highest = Integer.MIN_VALUE, columns = 0;
         for (int i = 0; i < 16; i++) {
             final int x = pos.getMinBlockX() + (i & 3) * 4 + 2, z = pos.getMinBlockZ() + (i >> 2) * 4 + 2;
@@ -43,14 +46,17 @@ public final class MountainRiverBiome {
             final Holder<Biome> land = chunk.getNoiseBiome(qx0 + (i & 3), QuartPos.fromBlock(y), qz0 + (i >> 2));
             if (land.is(BiomeTags.IS_RIVER) || land.is(BiomeTags.IS_OCEAN)) continue;
 
-            final boolean lake = Config.LAKE_BIOME.get() && HydrologyManager.inLakeWater(x + 0.5, y, z + 0.5);
-            if (!lake && !(Config.MOUNTAIN_RIVER_BIOME.get() && HydrologyManager.inMountainRiverMiddle(x + 0.5, y, z + 0.5))) {
+            final boolean lake = Config.LAKE_BIOME.get() && (mountains && HydrologyManager.inLakeWater(x + 0.5, y, z + 0.5)
+                    || RiverHeadLakes.inWater(x + 0.5, y, z + 0.5, source.getGenerator().getSeaLevel(), source.getGenerator(),
+                            source.randomState()));
+            if (!lake && !(mountains && Config.MOUNTAIN_RIVER_BIOME.get()
+                    && HydrologyManager.inMountainRiverMiddle(x + 0.5, y, z + 0.5))) {
                 continue;
             }
             biome[i] = rivers.ownRivers()
                     ? rivers.at(com.AdamNew.dynamicwaters.terrain.PointMemo.climate(
                             level.getLevel().getChunkSource().randomState(), qx0 + (i & 3), QuartPos.fromBlock(y), qz0 + (i >> 2)))
-                    : rivers.frozen() != null && land.value().coldEnoughToSnow(at.set(x, y, z)) ? rivers.frozen() : rivers.river();
+                    : rivers.frozen() != null && com.AdamNew.dynamicwaters.platform.Compat.coldEnoughToSnow(land.value(), at.set(x, y, z)) ? rivers.frozen() : rivers.river();
             from[i] = QuartPos.fromBlock(y - (lake ? LAKE_UNDER : REACH));
             to[i] = QuartPos.fromBlock(y + REACH);
             lowest = Math.min(lowest, from[i]);

@@ -60,6 +60,26 @@ public final class CoarseHeightField {
         return b[((cellZ & BLOCK_MASK) << BLOCK_SHIFT) | (cellX & BLOCK_MASK)];
     }
 
+    public static void warm(double[] points, int count, ChunkGenerator generator, RandomState randomState) {
+        final FastConcurrentCache<short[]> cache = blocks;
+        final it.unimi.dsi.fastutil.longs.LongOpenHashSet seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        final List<int[]> missing = new ArrayList<>();
+        for (int k = 0; k + 1 < count; k += 2) {
+            final int i = net.minecraft.util.Mth.floor(points[k] / CELL_SIZE), j = net.minecraft.util.Mth.floor(points[k + 1] / CELL_SIZE);
+            for (int bz = j >> BLOCK_SHIFT; bz <= (j + 1) >> BLOCK_SHIFT; bz++) {
+                for (int bx = i >> BLOCK_SHIFT; bx <= (i + 1) >> BLOCK_SHIFT; bx++) {
+                    if (seen.add(((long) bx << 32) | (bz & 0xFFFFFFFFL)) && cache.getIfPresent(bx, bz) == null) {
+                        missing.add(new int[] { bx, bz });
+                    }
+                }
+            }
+        }
+        forEachParallel(missing.size(), k -> {
+            final int bx = missing.get(k)[0], bz = missing.get(k)[1];
+            if (cache.getIfPresent(bx, bz) == null) cache.set(bx, bz, compute(bx, bz, generator, randomState));
+        });
+    }
+
     public static void fillWindow(int cx0, int cz0, int w, int h, float[] out,
             ChunkGenerator generator, RandomState randomState) {
         final int bx0 = cx0 >> BLOCK_SHIFT, bx1 = (cx0 + w - 1) >> BLOCK_SHIFT;
@@ -235,6 +255,9 @@ public final class CoarseHeightField {
         final DensityFunction preliminary = wiredPreliminary(router);
         final DensityFunction density = interpolatedFinalDensity(router, cellWidth, cellHeight);
 
+        //? if >=26 {
+        /*        final int bracket = Math.max(minY, Mth.floor(preliminary.compute(new DensityFunction.SinglePointContext(x, 0, z))));
+        *///?} else {
         int bracket = minY;
         for (int y = maxY - 1; y >= minY; y -= 8) {
             if (preliminary.compute(new DensityFunction.SinglePointContext(x, y, z)) > 0.390625) {
@@ -242,6 +265,7 @@ public final class CoarseHeightField {
                 break;
             }
         }
+        //?}
 
         final int top = maxY - 1;
         int y = Math.floorDiv(Math.min(top, bracket + 24), cellHeight) * cellHeight;
@@ -371,10 +395,17 @@ public final class CoarseHeightField {
             provider.fillAllDirectly(out, this);
         }
 
+        //? if >=26 {
+        /*@Override
+        public DensityFunction mapChildren(Visitor visitor) {
+            return new ColumnCached(visitor.apply(wrapped));
+        }
+        *///?} else {
         @Override
         public DensityFunction mapAll(Visitor visitor) {
             return visitor.apply(new ColumnCached(wrapped.mapAll(visitor)));
         }
+        //?}
 
         @Override
         public double minValue() {
@@ -418,10 +449,17 @@ public final class CoarseHeightField {
             provider.fillAllDirectly(out, this);
         }
 
+        //? if >=26 {
+        /*@Override
+        public DensityFunction mapChildren(Visitor visitor) {
+            return new FlatCached(visitor.apply(wrapped));
+        }
+        *///?} else {
         @Override
         public DensityFunction mapAll(Visitor visitor) {
             return visitor.apply(new FlatCached(wrapped.mapAll(visitor)));
         }
+        //?}
 
         @Override
         public double minValue() {
@@ -487,10 +525,17 @@ public final class CoarseHeightField {
             provider.fillAllDirectly(out, this);
         }
 
+        //? if >=26 {
+        /*@Override
+        public DensityFunction mapChildren(Visitor visitor) {
+            return new CellInterpolated(visitor.apply(wrapped), cellWidth, cellHeight);
+        }
+        *///?} else {
         @Override
         public DensityFunction mapAll(Visitor visitor) {
             return visitor.apply(new CellInterpolated(wrapped.mapAll(visitor), cellWidth, cellHeight));
         }
+        //?}
 
         @Override
         public double minValue() {

@@ -6,9 +6,7 @@
     "WWW"
   ],
   "key": {
-    "W": {
-      "item": "minecraft:water_bucket"
-    }
+    "W": { "item": "minecraft:water_bucket" }
   },
   "result": {
     "id": "dynamicwaters:flow_wand",

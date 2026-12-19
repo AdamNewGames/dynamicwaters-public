@@ -75,7 +75,7 @@ final class WaterPlantSetEditScreen extends com.AdamNew.dynamicwaters.client.gui
 
         final String name = nameBox != null ? nameBox.getValue() : draft.name;
         nameBox = box(left, 18, 96, name, "name", s -> draft.name = s.trim());
-        nameBox.setFilter(s -> s.length() <= 40);
+        nameBox.setMaxLength(40);
         box(left + 100, 18, fullW - 100, RiverbankPaletteDraft.joinList(draft.biomes), "biomes", s -> {
             draft.biomes.clear();
             draft.biomes.addAll(RiverbankPaletteDraft.parseList(s, false));
@@ -148,10 +148,9 @@ final class WaterPlantSetEditScreen extends com.AdamNew.dynamicwaters.client.gui
         if (p != null) plantControls(p);
 
         final int by = this.height - 28;
-        addRenderableWidget(CycleButton.booleanBuilder(
+        addRenderableWidget(com.AdamNew.dynamicwaters.client.gui.Cycles.bool(
                         Component.translatable("dynamicwaters.gui.plants.setOn").withStyle(ChatFormatting.GREEN),
-                        Component.translatable("dynamicwaters.gui.plants.setOff").withStyle(ChatFormatting.RED))
-                .withInitialValue(draft.enabled)
+                        Component.translatable("dynamicwaters.gui.plants.setOff").withStyle(ChatFormatting.RED), draft.enabled)
                 .displayOnlyValue()
                 .withTooltip(v -> Tooltip.create(Component.translatable("dynamicwaters.gui.plants.setSwitch.tooltip")))
                 .create(left, by, 130, 20, Component.translatable("dynamicwaters.gui.plants.setSwitch"),
@@ -173,9 +172,9 @@ final class WaterPlantSetEditScreen extends com.AdamNew.dynamicwaters.client.gui
                 .build());
 
         int y = listY + 16;
-        addRenderableWidget(CycleButton.<String>builder(v -> Component.translatable("dynamicwaters.gui.plants.at." + v))
+        addRenderableWidget(com.AdamNew.dynamicwaters.client.gui.Cycles.<String>of(
+                        v -> Component.translatable("dynamicwaters.gui.plants.at." + v), p.at)
                 .withValues(WaterPlantDraft.PLACES)
-                .withInitialValue(p.at)
                 .withTooltip(v -> Tooltip.create(Component.translatable("dynamicwaters.gui.plants.at." + v + ".desc")))
                 .create(x, y, w, 20, Component.translatable("dynamicwaters.gui.plants.at"), (b, v) -> {
                     p.at = v;
@@ -228,9 +227,9 @@ final class WaterPlantSetEditScreen extends com.AdamNew.dynamicwaters.client.gui
     }
 
     private CycleButton<Boolean> toggle(int x, int y, int w, String key, boolean value, Consumer<Boolean> onChange) {
-        return CycleButton.booleanBuilder(Component.translatable("dynamicwaters.gui.plants.yes").withStyle(ChatFormatting.GREEN),
-                        Component.translatable("dynamicwaters.gui.plants.no"))
-                .withInitialValue(value)
+        return com.AdamNew.dynamicwaters.client.gui.Cycles.bool(
+                        Component.translatable("dynamicwaters.gui.plants.yes").withStyle(ChatFormatting.GREEN),
+                        Component.translatable("dynamicwaters.gui.plants.no"), value)
                 .withTooltip(v -> Tooltip.create(Component.translatable("dynamicwaters.gui.plants." + key + ".tooltip")))
                 .create(x, y, w, 20, Component.translatable("dynamicwaters.gui.plants." + key), (b, v) -> onChange.accept(v));
     }
@@ -324,7 +323,8 @@ final class WaterPlantSetEditScreen extends com.AdamNew.dynamicwaters.client.gui
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+        if (this.minecraft.level == null) com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.backdrop(g, this.width, this.height, partialTick);
+        else super.renderBackground(g, mouseX, mouseY, partialTick);
         com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.tintWater(g, this.width, this.height);
     }
 

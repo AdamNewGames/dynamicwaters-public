@@ -88,8 +88,7 @@ public final class BiomeChancesScreen extends com.AdamNew.dynamicwaters.client.g
     private void save() {
         final List<String> texts = new ArrayList<>();
         for (Line l : lines) texts.add(l.text());
-        Config.BIOME_WATER_CHANCE.set(List.copyOf(texts));
-        Config.BIOME_WATER_CHANCE.save();
+        com.AdamNew.dynamicwaters.client.gui.ConfigWriter.set(Config.BIOME_WATER_CHANCE, List.copyOf(texts));
         usedIn = usage(lines, biomes);
     }
 
@@ -211,7 +210,8 @@ public final class BiomeChancesScreen extends com.AdamNew.dynamicwaters.client.g
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+        if (this.minecraft.level == null) com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.backdrop(g, this.width, this.height, partialTick);
+        else super.renderBackground(g, mouseX, mouseY, partialTick);
         com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.tintWater(g, this.width, this.height);
     }
 

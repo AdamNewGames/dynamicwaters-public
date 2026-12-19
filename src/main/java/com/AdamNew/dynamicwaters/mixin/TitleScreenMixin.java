@@ -1,8 +1,10 @@
 package com.AdamNew.dynamicwaters.mixin;
 
 import net.minecraft.client.gui.screens.TitleScreen;
+//? if <26 {
 import net.minecraft.client.renderer.CubeMap;
 import net.minecraft.client.renderer.PanoramaRenderer;
+//?}
 import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -16,12 +18,23 @@ import com.AdamNew.dynamicwaters.DynamicWaters;
 
 @Mixin(TitleScreen.class)
 public class TitleScreenMixin {
+    //? if >=26 {
+    /*    @Inject(method = "extractRenderState", at = @At("HEAD"))
+    private void onRenderPanorama(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+        com.AdamNew.dynamicwaters.client.gui.ConfigLab.open((TitleScreen) (Object) this);
+        if (Config.CUSTOM_MAIN_MENU_PANORAMA != null && Config.CUSTOM_MAIN_MENU_PANORAMA.get()) {
+            com.AdamNew.dynamicwaters.client.gui.DWPanorama.want();
+        }
+    }
+    *///?} else {
     private static PanoramaRenderer DYNAMIC_WATERS_PANORAMA;
+    //?}
 
-    //? if >=1.20.5 {
+    //? if >=26 {
+    //?} else if >=1.20.5 {
     @Inject(method = {"renderPanorama", "m_280039_"}, at = @At("HEAD"), cancellable = true)
     private void onRenderPanorama(net.minecraft.client.gui.GuiGraphics graphics, float partialTick, CallbackInfo ci) {
-        com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.labOpen((TitleScreen) (Object) this);
+        com.AdamNew.dynamicwaters.client.gui.ConfigLab.open((TitleScreen) (Object) this);
         if (Config.CUSTOM_MAIN_MENU_PANORAMA != null && Config.CUSTOM_MAIN_MENU_PANORAMA.get()) {
             if (DYNAMIC_WATERS_PANORAMA == null) {
                 CubeMap customCubeMap = new CubeMap(ResourceLocation.fromNamespaceAndPath(DynamicWaters.MODID, "textures/gui/title/background/panorama"));
@@ -35,6 +48,7 @@ public class TitleScreenMixin {
     /*@org.spongepowered.asm.mixin.injection.Redirect(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/PanoramaRenderer;render(FF)V"))
     private void onRenderPanorama(PanoramaRenderer vanilla, float partialTick, float alpha) {
+        com.AdamNew.dynamicwaters.client.gui.ConfigLab.open((TitleScreen) (Object) this);
         if (Config.CUSTOM_MAIN_MENU_PANORAMA != null && Config.CUSTOM_MAIN_MENU_PANORAMA.get()) {
             if (DYNAMIC_WATERS_PANORAMA == null) {
                 CubeMap customCubeMap = new CubeMap(ResourceLocation.fromNamespaceAndPath(DynamicWaters.MODID, "textures/gui/title/background/panorama"));

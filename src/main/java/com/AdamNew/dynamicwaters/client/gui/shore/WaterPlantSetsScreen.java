@@ -158,7 +158,8 @@ public final class WaterPlantSetsScreen extends com.AdamNew.dynamicwaters.client
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+        if (this.minecraft.level == null) com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.backdrop(g, this.width, this.height, partialTick);
+        else super.renderBackground(g, mouseX, mouseY, partialTick);
         com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.tintWater(g, this.width, this.height);
     }
 
@@ -201,7 +202,7 @@ public final class WaterPlantSetsScreen extends com.AdamNew.dynamicwaters.client
         }
     }
 
-    private final class SetEntry extends ObjectSelectionList.Entry<SetEntry> {
+    private final class SetEntry extends com.AdamNew.dynamicwaters.client.gui.DWEntry<SetEntry> {
         final WaterPlantDraft draft;
         private long lastClick;
 

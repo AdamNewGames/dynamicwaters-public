@@ -22,8 +22,31 @@ public final class WatershedStats {
     public static final LongAdder endJunction = new LongAdder();
     public static final LongAdder endNowhere = new LongAdder();
 
+    public static final LongAdder dryLakeBridges = new LongAdder();
+
     public static final LongAdder mouthsWalked = new LongAdder();
     public static final LongAdder mouthsFellBack = new LongAdder();
+
+    public static final LongAdder mouthsPastPuddle = new LongAdder();
+
+    public static final LongAdder confluencesEasedOut = new LongAdder();
+
+    public static final LongAdder bendsEasedPieces = new LongAdder(), bendsEasedNodes = new LongAdder();
+
+    public static final LongAdder apartClashes = new LongAdder(), apartLeft = new LongAdder(), apartMoved = new LongAdder(),
+            elbowsEased = new LongAdder();
+
+    public static final LongAdder structureBlendColumns = new LongAdder();
+
+    public static final LongAdder clearanceStarts = new LongAdder(), clearanceRefused = new LongAdder(),
+            clearancePiecesDropped = new LongAdder(), clearanceNanos = new LongAdder(), clearanceWaitNanos = new LongAdder();
+
+    public static final LongAdder lowlandRivers = new LongAdder();
+    public static final LongAdder lowlandLongestSum = new LongAdder();
+    public static final java.util.concurrent.atomic.AtomicLong lowlandLongestMax = new java.util.concurrent.atomic.AtomicLong();
+    public static final LongAdder lowlandHeadsHigh = new LongAdder();
+    public static final LongAdder lowlandHeadsEdge = new LongAdder();
+    public static final LongAdder lowlandHeadsSource = new LongAdder();
 
     public static final LongAdder necksCut = new LongAdder();
     public static final LongAdder foldsEased = new LongAdder();
@@ -52,6 +75,10 @@ public final class WatershedStats {
     public static final LongAdder riverSystems = new LongAdder();
     public static final LongAdder riverSystemsDropped = new LongAdder();
     public static final LongAdder riverSystemsFixed = new LongAdder();
+
+    public static final LongAdder flowLoopsCut = new LongAdder();
+
+    public static final LongAdder floodedSeaCells = new LongAdder();
 
     public static final LongAdder seamLakes = new LongAdder();
 
@@ -118,6 +145,8 @@ public final class WatershedStats {
 
     public static final LongAdder sharedLakeUndercuts = new LongAdder();
 
+    public static final LongAdder riversUnderSharedRim = new LongAdder();
+
     public static final LongAdder deadEndOutletsClosed = new LongAdder();
 
     public static final LongAdder seamWidenedAsTold = new LongAdder();
@@ -126,6 +155,11 @@ public final class WatershedStats {
 
     public static final LongAdder fastColumns = new LongAdder();
     public static final LongAdder rockColumns = new LongAdder();
+
+    public static final LongAdder voidBerms = new LongAdder();
+
+    public static final LongAdder swayWanted = new LongAdder();
+    public static final LongAdder swayGot = new LongAdder();
 
     public static final LongAdder caveSpikesFilled = new LongAdder();
 
@@ -138,6 +172,11 @@ public final class WatershedStats {
 
     public static final LongAdder underStretches = new LongAdder();
     public static final LongAdder underCells = new LongAdder();
+
+    public static final LongAdder underNotHere = new LongAdder();
+    public static final LongAdder underNotClear = new LongAdder();
+    public static final LongAdder underNoRoom = new LongAdder();
+    public static final LongAdder underByChance = new LongAdder();
 
     public static final LongAdder carveCalls = new LongAdder();
     public static final LongAdder carveNanos = new LongAdder();
@@ -176,8 +215,29 @@ public final class WatershedStats {
         endLake.reset();
         endJunction.reset();
         endNowhere.reset();
+        dryLakeBridges.reset();
         mouthsWalked.reset();
         mouthsFellBack.reset();
+        mouthsPastPuddle.reset();
+        confluencesEasedOut.reset();
+        bendsEasedPieces.reset();
+        bendsEasedNodes.reset();
+        apartClashes.reset();
+        apartLeft.reset();
+        apartMoved.reset();
+        elbowsEased.reset();
+        structureBlendColumns.reset();
+        clearanceStarts.reset();
+        clearanceRefused.reset();
+        clearancePiecesDropped.reset();
+        clearanceNanos.reset();
+        clearanceWaitNanos.reset();
+        lowlandRivers.reset();
+        lowlandLongestSum.reset();
+        lowlandLongestMax.set(0L);
+        lowlandHeadsHigh.reset();
+        lowlandHeadsEdge.reset();
+        lowlandHeadsSource.reset();
         necksCut.reset();
         foldsEased.reset();
         joinsAlongside.reset();
@@ -196,6 +256,8 @@ public final class WatershedStats {
         riverSystems.reset();
         riverSystemsDropped.reset();
         riverSystemsFixed.reset();
+        flowLoopsCut.reset();
+        floodedSeaCells.reset();
         seamLakes.reset();
         riverBiomeAsked.reset();
         riverBiomeChunks.reset();
@@ -236,11 +298,15 @@ public final class WatershedStats {
         riversThinned.reset();
         riversClimbing.reset();
         sharedLakeUndercuts.reset();
+        riversUnderSharedRim.reset();
         deadEndOutletsClosed.reset();
         seamWidenedAsTold.reset();
         loweredAlongside.reset();
         fastColumns.reset();
         rockColumns.reset();
+        voidBerms.reset();
+        swayWanted.reset();
+        swayGot.reset();
         caveSpikesFilled.reset();
         bankSkins.reset();
         waterPlants.reset();
@@ -248,6 +314,10 @@ public final class WatershedStats {
         maxGorge.set(0);
         underStretches.reset();
         underCells.reset();
+        underNotHere.reset();
+        underNotClear.reset();
+        underNoRoom.reset();
+        underByChance.reset();
         carveCalls.reset();
         carveNanos.reset();
         carvingsReused.reset();
@@ -271,6 +341,11 @@ public final class WatershedStats {
         sb.append(String.format("  getBaseHeight calls: %d (%.1f ms total, %.1f us avg)\n",
                 hCalls, baseHeightNanos.sum() / 1e6, hCalls == 0 ? 0.0 : baseHeightNanos.sum() / 1e3 / hCalls));
         sb.append(String.format("  height blocks built: %d\n", heightBlocksBuilt.sum()));
+        final long lowland = lowlandRivers.sum();
+        sb.append(String.format("  realistic lowland rivers planned: %d, longest course mean %.0f, max %d blocks; heads under"
+                + " high ground %d, at the edge of the land sampled %d, where the water runs out %d%n", lowland,
+                lowland == 0 ? 0.0 : (double) lowlandLongestSum.sum() / lowland, lowlandLongestMax.get(),
+                lowlandHeadsHigh.sum(), lowlandHeadsEdge.sum(), lowlandHeadsSource.sum()));
         sb.append(String.format("  tiles built: %d (%.1f ms avg; sample %.1f / flood %.1f / extract %.1f ms avg), waits: %d\n",
                 tiles,
                 tiles == 0 ? 0.0 : tileNanos.sum() / 1e6 / tiles,
@@ -287,12 +362,15 @@ public final class WatershedStats {
         sb.append(String.format("  lakes closed (keeping their water): %d%n", lakesClosed.sum()));
         sb.append(String.format("  lakes kept to the level a too wide bowl reached: %d%n", lakesCapped.sum()));
         sb.append(String.format("  rivers ended in a lake before a seam: %d (no room for one: %d; side streams ended with them: %d;"
-                + " under the water of a lake over a seam: %d; lake outlets closed instead: %d)%n",
-                deadEndLakes.sum(), deadEndsLeft.sum(), deadEndStreams.sum(), sharedLakeUndercuts.sum(), deadEndOutletsClosed.sum()));
+                + " under the water of a lake over a seam: %d, ended under its rim: %d; lake outlets closed instead: %d)%n",
+                deadEndLakes.sum(), deadEndsLeft.sum(), deadEndStreams.sum(), sharedLakeUndercuts.sum(), riversUnderSharedRim.sum(),
+                deadEndOutletsClosed.sum()));
+        sb.append(String.format("  cells of the sea's water over ground no biome calls the sea: %d%n", floodedSeaCells.sum()));
         sb.append(String.format("  rivers carried on into the next tile (reach): %d, not for no water near past the seam: %d;"
                 + " taken in so: %d%n", riversCarriedOn.sum(), riversNotCarriedOn.sum(), riversTakenOn.sum()));
         sb.append(String.format("  river systems wholly in a tile: %d, not laid: %d; over a seam or out of a lake: %d%n",
                 riverSystems.sum(), riverSystemsDropped.sum(), riverSystemsFixed.sum()));
+        sb.append(String.format("  ways down running round in a loop, cut: %d%n", flowLoopsCut.sum()));
         sb.append(String.format("  lakes over a stretch of seam with no way out, by each tile: %d%n", seamLakes.sum()));
         sb.append(String.format("  mountain river biome: %d chunks asked, %d got it (%d columns), %.3f ms a chunk%n",
                 riverBiomeAsked.sum(), riverBiomeChunks.sum(), riverBiomeColumns.sum(),
@@ -314,11 +392,16 @@ public final class WatershedStats {
         sb.append(String.format("  river pieces brought down to the river they join alongside: %d%n", loweredAlongside.sum()));
         sb.append(String.format("  cave openings filled in the heightfield: %d%n", caveSpikesFilled.sum()));
         sb.append(String.format("  rocks in the rivers: %d columns of %d they could stand in%n", rockColumns.sum(), fastColumns.sum()));
+        sb.append(String.format("  built-up banks holding no water, taken down: %d%n", voidBerms.sum()));
+        sb.append(String.format("  mountain bends: swayed %.1f%% of the sway wanted (%d of %d blocks)%n",
+                swayWanted.sum() > 0 ? 100.0 * swayGot.sum() / swayWanted.sum() : 0.0, swayGot.sum() / 10, swayWanted.sum() / 10));
         sb.append(String.format("  columns dressed in a riverbank palette: %d%n", bankSkins.sum()));
         sb.append(String.format("  water plants planted: %d%n", waterPlants.sum()));
         sb.append(String.format("  gorge nodes (water > 12 under terrain): %d, deepest gorge: %d blocks%n",
                 gorgeNodes.sum(), maxGorge.get()));
-        sb.append(String.format("  river stretches sent underground: %d, %d cells of river%n", underStretches.sum(), underCells.sum()));
+        sb.append(String.format("  river stretches sent underground: %d, %d cells of river; feet passed over: not here %d,"
+                + " not clear below %d, no room %d, not drawn %d%n", underStretches.sum(), underCells.sum(), underNotHere.sum(),
+                underNotClear.sum(), underNoRoom.sum(), underByChance.sum()));
         sb.append(String.format("  ice floes: %d floe ticks, %.4f ms each; of %d looks round, %d overlapping, %d well over%n", iceFloeTicks.sum(),
                 iceFloeNanos.sum() / 1.0e6 / Math.max(1L, iceFloeTicks.sum()), iceFloeLooks.sum(), iceFloeOverlaps.sum(), iceFloeCrowded.sum()));
         sb.append(String.format("  fallen trunks: %d (%d over mountain rivers) in %d chunks asked, %.3f ms a chunk%n", riverLogs.sum(),
@@ -327,10 +410,19 @@ public final class WatershedStats {
         sb.append(String.format("  ground by valley slopes read off the chunk: %d, scanned: %d (checked %d, differing %d)%n",
                 groundKept.sum(), groundScanned.sum(), groundChecked.sum(), groundDiffering.sum()));
         sb.append(String.format("  repair pass: %d of %d chunks with nothing in reach%n", repairChunksSkipped.sum(), repairChunks.sum()));
-        sb.append(String.format("  reach ends: sea %d, main river %d, lake %d, junction/region %d, NOWHERE %d%n",
-                endSea.sum(), endMainRiver.sum(), endLake.sum(), endJunction.sum(), endNowhere.sum()));
-        sb.append(String.format("  mouths walked onto real water: %d, fell back on the sample point: %d%n",
-                mouthsWalked.sum(), mouthsFellBack.sum()));
+        sb.append(String.format("  reach ends: sea %d, main river %d, lake %d, junction/region %d, NOWHERE %d; on through a dry lake %d%n",
+                endSea.sum(), endMainRiver.sum(), endLake.sum(), endJunction.sum(), endNowhere.sum(), dryLakeBridges.sum()));
+        sb.append(String.format("  mouths walked onto real water: %d (past a puddle on the shore: %d), fell back on the sample point: %d%n",
+                mouthsWalked.sum(), mouthsPastPuddle.sum(), mouthsFellBack.sum()));
+        sb.append(String.format("  rivers out of a confluence eased out of its sway: %d%n", confluencesEasedOut.sum()));
+        sb.append(String.format("  too tight bends eased: %d pieces, %d nodes moved; cut columns eased up to a structure: %d%n",
+                bendsEasedPieces.sum(), bendsEasedNodes.sum(), structureBlendColumns.sum()));
+        sb.append(String.format("  channels run into each other off their confluences: %d node pairs, %d left after moving them apart (%d nodes moved); elbows at shared nodes eased: %d%n",
+                apartClashes.sum(), apartLeft.sum(), apartMoved.sum(), elbowsEased.sum()));
+        sb.append(String.format("  structure starts held up against the rivers: %d, turned away %d, pieces taken off %d; %.1f ms (%.2f ms each), of it waiting on the rivers' tiles %.1f ms%n",
+                clearanceStarts.sum(), clearanceRefused.sum(), clearancePiecesDropped.sum(), clearanceNanos.sum() / 1e6,
+                clearanceStarts.sum() > 0 ? clearanceNanos.sum() / 1e6 / clearanceStarts.sum() : 0.0,
+                clearanceWaitNanos.sum() / 1e6));
         sb.append(String.format("  necks cut through: %d, folded bends eased: %d, streams joined alongside: %d,"
                 + " led over to one too close: %d%n", necksCut.sum(), foldsEased.sum(), joinsAlongside.sum(), fusesWide.sum()));
         sb.append(String.format("  column carve calls: %d (%.2f us avg)\n",

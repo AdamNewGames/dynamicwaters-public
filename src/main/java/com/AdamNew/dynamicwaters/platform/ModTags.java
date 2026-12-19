@@ -18,7 +18,9 @@ public final class ModTags {
     public static final TagKey<Biome> IS_SAVANNA = biome("is_savanna");
     public static final TagKey<Biome> IS_SNOWY = biome("is_snowy");
     public static final TagKey<Biome> IS_SWAMP = biome("is_swamp");
-    public static final TagKey<Biome> IS_UNDERGROUND = biome("is_underground");
+
+    public static final TagKey<Biome> IS_UNDERGROUND = TagKey.create(Registries.BIOME,
+            ResourceLocation.fromNamespaceAndPath("dynamicwaters", "underground"));
 
     private ModTags() {
     }
@@ -35,6 +37,13 @@ public final class ModTags {
         //? forge {
         /*        final boolean vanilla = path.equals("is_badlands") || path.equals("is_jungle") || path.equals("is_savanna");
         return TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(vanilla ? "minecraft" : "forge", path));
+        *///?} else if fabric && <1.20.5 {
+        /*        final String name = switch (path) {
+            case "is_dry/overworld" -> "climate_dry";
+            case "is_lush" -> "vegetation_dense";
+            default -> path.substring("is_".length());
+        };
+        return TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", name));
         *///?} else {
         return TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", path));
         //?}

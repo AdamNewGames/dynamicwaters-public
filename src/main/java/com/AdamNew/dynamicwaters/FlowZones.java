@@ -18,6 +18,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
+import com.AdamNew.dynamicwaters.platform.Nbt;
 import com.AdamNew.dynamicwaters.platform.Platform;
 
 import java.util.ArrayList;
@@ -177,7 +178,7 @@ public final class FlowZones {
     }
 
     public static void syncTo(ServerPlayer player) {
-        Platform.sendToPlayer(player, new SyncFlowZonesPacket(zones(player.serverLevel())));
+        Platform.sendToPlayer(player, new SyncFlowZonesPacket(zones(com.AdamNew.dynamicwaters.platform.Compat.level(player))));
     }
 
     private static void changed(ServerLevel level, Data data) {
@@ -190,8 +191,17 @@ public final class FlowZones {
         SERVER.put(level.dimension(), data.zones.isEmpty() ? Index.EMPTY : new Index(data.zones));
     }
 
+    //? if >=26 {
+    /*    private static final net.minecraft.world.level.saveddata.SavedDataType<Data> TYPE =
+            new net.minecraft.world.level.saveddata.SavedDataType<>(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dynamicwaters", DATA_NAME), Data::new,
+                    CompoundTag.CODEC.xmap(Data::load, d -> d.save(new CompoundTag())), null);
+    *///?}
+
     private static Data data(ServerLevel level) {
-        //? if >=1.20.5 {
+        //? if >=26 {
+        /*return level.getDataStorage().computeIfAbsent(TYPE);
+        *///?} else if >=1.20.5 {
         return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), DATA_NAME);
         //?} else {
         /*return level.getDataStorage().computeIfAbsent(Data::load, Data::new, DATA_NAME);
@@ -202,29 +212,32 @@ public final class FlowZones {
         final List<Zone> zones = new ArrayList<>();
         int nextId = 1;
 
-        //? if >=1.20.5 {
+        //? if >=1.20.5 && <26 {
         static Data load(CompoundTag tag, HolderLookup.Provider registries) {
         //?} else {
         /*static Data load(CompoundTag tag) {
         *///?}
             final Data data = new Data();
-            data.nextId = Math.max(1, tag.getInt("NextId"));
-            final ListTag list = tag.getList("Zones", Tag.TAG_COMPOUND);
+            data.nextId = Math.max(1, Nbt.getInt(tag, "NextId"));
+            final ListTag list = Nbt.compounds(tag, "Zones");
             for (int i = 0; i < list.size(); i++) {
-                final CompoundTag z = list.getCompound(i);
-                final int[] box = z.getIntArray("Box");
+                final CompoundTag z = Nbt.compound(list, i);
+                final int[] box = Nbt.intArray(z, "Box");
                 if (box.length != 6) continue;
-                data.zones.add(new Zone(z.getInt("Id"), box[0], box[1], box[2], box[3], box[4], box[5],
-                        direction(z.getInt("Direction")), speed(z.contains("Speed") ? z.getFloat("Speed") : 0.0)));
+                data.zones.add(new Zone(Nbt.getInt(z, "Id"), box[0], box[1], box[2], box[3], box[4], box[5],
+                        direction(Nbt.getInt(z, "Direction")), speed(z.contains("Speed") ? Nbt.getFloat(z, "Speed") : 0.0)));
             }
             return data;
         }
 
+        //? if >=1.20.5 && <26 {
         @Override
-        //? if >=1.20.5 {
         public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        //?} else {
+        //?} else if >=26 {
         /*public CompoundTag save(CompoundTag tag) {
+        *///?} else {
+        /*@Override
+        public CompoundTag save(CompoundTag tag) {
         *///?}
             tag.putInt("NextId", nextId);
             final ListTag list = new ListTag();

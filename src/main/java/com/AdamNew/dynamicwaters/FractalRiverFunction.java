@@ -20,10 +20,17 @@ public record FractalRiverFunction(DensityFunction delegate) implements DensityF
         delegate.fillArray(array, provider);
     }
 
+    //? if >=26 {
+    /*@Override
+    public DensityFunction mapChildren(Visitor visitor) {
+        return new FractalRiverFunction(visitor.apply(delegate));
+    }
+    *///?} else {
     @Override
     public DensityFunction mapAll(Visitor visitor) {
         return visitor.apply(new FractalRiverFunction(delegate.mapAll(visitor)));
     }
+    //?}
 
     @Override
     public double minValue() { return -1.0; }

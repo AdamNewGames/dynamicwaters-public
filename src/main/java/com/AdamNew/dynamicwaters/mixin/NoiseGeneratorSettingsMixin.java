@@ -56,16 +56,7 @@ public class NoiseGeneratorSettingsMixin {
     private DensityFunction dynamicwaters$flattenRidges(DensityFunction originalRidges) {
         final boolean narrow = com.AdamNew.dynamicwaters.platform.Platform.isModLoaded("mr_lithosphere");
         final double band = narrow ? 0.05 : 0.15, out = narrow ? 0.06 : 0.1;
-        DensityFunction arg2 = DensityFunctions.rangeChoice(
-                originalRidges, -1000000.0, 0.0,
-                DensityFunctions.constant(-1.0),
-                DensityFunctions.constant(1.0));
 
-        DensityFunction whenInRange = DensityFunctions.mul(DensityFunctions.constant(out), arg2);
-
-        return DensityFunctions.rangeChoice(
-                originalRidges, -band, band,
-                whenInRange,
-                originalRidges);
+        return new com.AdamNew.dynamicwaters.RiverBandFunction(originalRidges, band, out);
     }
 }

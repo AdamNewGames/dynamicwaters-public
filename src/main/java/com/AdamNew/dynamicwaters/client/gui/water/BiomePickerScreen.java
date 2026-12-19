@@ -37,7 +37,11 @@ public final class BiomePickerScreen extends com.AdamNew.dynamicwaters.client.gu
         final Registry<Biome> biomes = biomes();
         if (biomes != null) {
             biomes.keySet().stream().map(ResourceLocation::toString).sorted().forEach(all::add);
-            biomes.getTagNames().map(t -> "#" + t.location()).sorted().forEach(all::add);
+            //? if >=1.21.2 {
+            /*biomes.listTagIds().map(t -> "#" + com.AdamNew.dynamicwaters.platform.Compat.tagName(t)).sorted().forEach(all::add);
+            *///?} else {
+            biomes.getTagNames().map(t -> "#" + com.AdamNew.dynamicwaters.platform.Compat.tagName(t)).sorted().forEach(all::add);
+            //?}
         }
     }
 
@@ -50,7 +54,11 @@ public final class BiomePickerScreen extends com.AdamNew.dynamicwaters.client.gu
         final Registry<Biome> biomes = biomes();
         if (biomes == null || name == null || name.startsWith("#")) return -1;
         final ResourceLocation id = ResourceLocation.tryParse(name);
+        //? if >=1.21.2 {
+        /*final Biome biome = id == null ? null : biomes.getValue(id);
+        *///?} else {
         final Biome biome = id == null ? null : biomes.get(id);
+        //?}
         return biome == null ? -1 : biome.getWaterColor() & 0xFFFFFF;
     }
 
@@ -94,7 +102,8 @@ public final class BiomePickerScreen extends com.AdamNew.dynamicwaters.client.gu
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+        if (this.minecraft.level == null) com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.backdrop(g, this.width, this.height, partialTick);
+        else super.renderBackground(g, mouseX, mouseY, partialTick);
         com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.tintWater(g, this.width, this.height);
     }
 

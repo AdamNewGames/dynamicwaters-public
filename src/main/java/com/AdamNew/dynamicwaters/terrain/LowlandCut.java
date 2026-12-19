@@ -18,6 +18,9 @@ public final class LowlandCut {
         public static final Settings GORGE = new Settings(Config.LowlandValley.GORGE, Config.LowlandCutBy.HEIGHT,
                 100.0, 150.0, List.of(), List.of());
 
+        public static final Settings VALLEY = new Settings(Config.LowlandValley.VALLEY, Config.LowlandCutBy.HEIGHT,
+                100.0, 150.0, List.of(), List.of());
+
         public boolean valleys() {
             return mode == Config.LowlandValley.VALLEY || mode == Config.LowlandValley.VALLEY_GORGE
                     || mode == Config.LowlandValley.VALLEY_GORGE_TUNNEL;

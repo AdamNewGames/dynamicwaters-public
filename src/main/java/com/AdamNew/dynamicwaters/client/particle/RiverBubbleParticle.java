@@ -5,7 +5,7 @@ import net.minecraft.client.particle.*;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.particles.ParticleTypes;
 
-public class RiverBubbleParticle extends TextureSheetParticle {
+public class RiverBubbleParticle extends DWParticle {
     public RiverBubbleParticle(ClientLevel level, double x, double y, double z, double vx, double vy, double vz) {
         super(level, x, y, z);
         this.setSize(0.02F, 0.02F);
@@ -62,8 +62,8 @@ public class RiverBubbleParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+    protected boolean translucent() {
+        return false;
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -74,7 +74,12 @@ public class RiverBubbleParticle extends TextureSheetParticle {
         }
 
         @Override
+        //? if >=26 {
+        /*public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double vx, double vy, double vz,
+                net.minecraft.util.RandomSource random) {
+        *///?} else {
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double vx, double vy, double vz) {
+        //?}
             RiverBubbleParticle particle = new RiverBubbleParticle(level, x, y, z, vx, vy, vz);
             particle.pickSprite(this.sprite);
             return particle;

@@ -74,8 +74,8 @@ public final class Boulders {
             surface[i] = y;
             if (c.isLake || c.oxbow) continue;
             if (c.isMainRiverWater) {
-                lowland[i] = !c.deltaWater;
-            } else if (c.isMountainRiver && c.channelWidth >= MIN_HALF_WIDTH && c.distanceFromCenter <= c.channelWidth - 1.0) {
+                lowland[i] = !c.deltaWater && !c.atSea;
+            } else if (c.isMountainRiver && !c.atSea && c.channelWidth >= MIN_HALF_WIDTH && c.distanceFromCenter <= c.channelWidth - 1.0) {
                 fast[i] = Mth.clampedMap(c.channelSlope, FAST_SLOPE, TORRENT_SLOPE, 0.0, 1.0);
             }
         }
@@ -216,7 +216,7 @@ public final class Boulders {
         if (land.is(ModTags.IS_BADLANDS)) return Palette.BADLANDS;
         if (land.is(ModTags.IS_DESERT)) return Palette.DESERT;
         final Biome biome = land.value();
-        if (biome.coldEnoughToSnow(pos) || land.is(ModTags.IS_SNOWY) || land.is(ModTags.IS_ICY)) return Palette.COLD;
+        if (com.AdamNew.dynamicwaters.platform.Compat.coldEnoughToSnow(biome, pos) || land.is(ModTags.IS_SNOWY) || land.is(ModTags.IS_ICY)) return Palette.COLD;
         if (land.is(ModTags.IS_JUNGLE) || land.is(ModTags.IS_SWAMP) || land.is(ModTags.IS_LUSH)) return Palette.LUSH;
         if (!biome.hasPrecipitation() || land.is(ModTags.IS_SAVANNA) || land.is(ModTags.IS_DRY_OVERWORLD)) return Palette.DRY;
         return Palette.TEMPERATE;

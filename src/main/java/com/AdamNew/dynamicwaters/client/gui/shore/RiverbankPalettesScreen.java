@@ -151,7 +151,8 @@ public final class RiverbankPalettesScreen extends com.AdamNew.dynamicwaters.cli
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+        if (this.minecraft.level == null) com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.backdrop(g, this.width, this.height, partialTick);
+        else super.renderBackground(g, mouseX, mouseY, partialTick);
         com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.tintWater(g, this.width, this.height);
     }
 
@@ -234,7 +235,7 @@ public final class RiverbankPalettesScreen extends com.AdamNew.dynamicwaters.cli
         }
     }
 
-    private final class StyleEntry extends ObjectSelectionList.Entry<StyleEntry> {
+    private final class StyleEntry extends com.AdamNew.dynamicwaters.client.gui.DWEntry<StyleEntry> {
         final RiverbankPaletteDraft draft;
         private long lastClick;
 

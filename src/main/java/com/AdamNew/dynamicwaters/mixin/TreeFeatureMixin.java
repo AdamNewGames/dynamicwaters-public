@@ -29,7 +29,14 @@ public class TreeFeatureMixin {
             }
         }
 
-        HydrologyManager.WatershedContext mountainCtx = HydrologyManager.evaluateWatershedContext(x, z, HydrologyManager.getGlobalGenerator(), HydrologyManager.getDummyAccessor(), HydrologyManager.getGlobalRandomState(), false);
+        if (origin.getY() < HydrologyManager.getSeaLevel() + 15 && com.AdamNew.dynamicwaters.RiverHeadLakes.outsideAt(x, z,
+                HydrologyManager.getSeaLevel(), HydrologyManager.getGlobalGenerator(), HydrologyManager.getGlobalRandomState())
+                < com.AdamNew.dynamicwaters.RiverHeadLakes.TREE_OFF) {
+            cir.setReturnValue(false);
+            return;
+        }
+
+        HydrologyManager.WatershedContext mountainCtx =HydrologyManager.evaluateWatershedContext(x, z, HydrologyManager.getGlobalGenerator(), HydrologyManager.getDummyAccessor(), HydrologyManager.getGlobalRandomState(), false);
         if (mountainCtx.bestPath != null && mountainCtx.distance < mountainCtx.width + 2.0) {
             if (origin.getY() < mountainCtx.bestY + 15) {
                 cir.setReturnValue(false);

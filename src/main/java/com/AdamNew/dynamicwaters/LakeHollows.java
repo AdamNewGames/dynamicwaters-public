@@ -57,6 +57,16 @@ public final class LakeHollows {
         GROUND.get().heights = null;
     }
 
+    public static Object setAside() {
+        final Ground was = GROUND.get();
+        GROUND.set(new Ground());
+        return was;
+    }
+
+    public static void restore(Object was) {
+        GROUND.set((Ground) was);
+    }
+
     private static Ground ground() {
         final Ground g = GROUND.get();
         final long generation = HydrologyManager.regionGeneration();

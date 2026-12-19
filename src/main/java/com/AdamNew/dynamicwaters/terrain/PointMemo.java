@@ -234,10 +234,17 @@ public final class PointMemo {
             provider.fillAllDirectly(out, this);
         }
 
+        //? if >=26 {
+        /*@Override
+        public DensityFunction mapChildren(Visitor visitor) {
+            return new Remembered(visitor.apply(wrapped));
+        }
+        *///?} else {
         @Override
         public DensityFunction mapAll(Visitor visitor) {
             return visitor.apply(new Remembered(wrapped.mapAll(visitor)));
         }
+        //?}
 
         @Override
         public double minValue() {

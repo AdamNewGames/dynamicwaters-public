@@ -1,6 +1,8 @@
 package com.AdamNew.dynamicwaters;
 
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import com.AdamNew.dynamicwaters.platform.Platform;
 import com.AdamNew.dynamicwaters.platform.Registrar;
@@ -15,11 +17,15 @@ public class DynamicWaters {
 
     public static final Supplier<MapCodec<FractalRiverFunction>> FRACTAL_RIVER = DENSITY_FUNCTIONS
             .register("fractal_river", () -> FractalRiverFunction.CODEC);
+    public static final Supplier<MapCodec<RiverBandFunction>> RIVER_BAND = DENSITY_FUNCTIONS
+            .register("river_band", () -> RiverBandFunction.CODEC);
     //?} else {
     /*public static final Registrar<com.mojang.serialization.Codec<? extends DensityFunction>> DENSITY_FUNCTIONS = Registrar.create(Registries.DENSITY_FUNCTION_TYPE);
 
     public static final Supplier<com.mojang.serialization.Codec<FractalRiverFunction>> FRACTAL_RIVER = DENSITY_FUNCTIONS
             .register("fractal_river", () -> FractalRiverFunction.CODEC.codec());
+    public static final Supplier<com.mojang.serialization.Codec<RiverBandFunction>> RIVER_BAND = DENSITY_FUNCTIONS
+            .register("river_band", () -> RiverBandFunction.CODEC.codec());
     *///?}
 
     public static void init() {
@@ -49,9 +55,22 @@ public class DynamicWaters {
 
     public static void onLevelLoad(net.minecraft.server.level.ServerLevel level) {
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            HydrologyManager.setTerrainRivers(HydrologyManager.routesOn(level.getChunkSource().getGenerator()));
+
             HydrologyManager.setRiverScale(WorldShape.scale(level));
-            HydrologyManager.setLowlandCut(WorldShape.cut(level));
+
+            final Config.LowlandRiverStyle style = WorldShape.style(level);
+            final com.AdamNew.dynamicwaters.terrain.LowlandCut.Settings cut = WorldShape.cut(level);
+            HydrologyManager.setLowlandCut(style == Config.LowlandRiverStyle.REALISTIC
+                    ? com.AdamNew.dynamicwaters.terrain.LowlandCut.Settings.VALLEY : cut);
             HydrologyManager.setLowlandLength(WorldShape.length(level));
+            HydrologyManager.setLowlandStyle(style);
+            HydrologyManager.setLowlandClimb(WorldShape.climb(level));
+            HydrologyManager.setLongRivers(WorldShape.longRivers(level));
+            HydrologyManager.setLongShapes(WorldShape.longShapes(level));
+            HydrologyManager.setBraids(WorldShape.braids(level));
+            HydrologyManager.setLowlandLevels(WorldShape.levels(level), WorldShape.gorges(level), WorldShape.rapids(level));
+            HydrologyManager.setHeadLakes(WorldShape.headLakes(level));
             HydrologyManager.setGlobalGenerator(level.getChunkSource().getGenerator(), level.getChunkSource().randomState());
             HydrologyManager.setSeed(level.getSeed());
             HydrologyManager.setSeaLevel(level.getSeaLevel());
@@ -97,6 +116,8 @@ public class DynamicWaters {
         com.AdamNew.dynamicwaters.async.MountainRiverScheduler.startPreWarm(server, server.overworld());
         final String labTiles = System.getProperty("dynamicwaters.labTiles");
         if (labTiles != null) HydrologyManager.labBuildTiles(labTiles, server.overworld());
+        final String labHeadLakes = System.getProperty("dynamicwaters.labHeadLakesAt");
+        if (labHeadLakes != null) RiverHeadLakes.labPlan(labHeadLakes, server.overworld());
         final String labVanillaFlow = System.getProperty("dynamicwaters.labVanillaFlow");
         if (labVanillaFlow != null) VanillaRiverFlow.labDump(labVanillaFlow, server.overworld());
         final String labTerrainGrid = System.getProperty("dynamicwaters.labTerrainGrid");
@@ -115,6 +136,9 @@ public class DynamicWaters {
             final net.minecraft.world.level.levelgen.RandomState rs = level.getChunkSource().randomState();
             final java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> all = new java.util.ArrayList<>();
             final java.util.Map<com.AdamNew.dynamicwaters.river.RiverGraphEdge, Integer> index = new java.util.IdentityHashMap<>();
+
+            MainRivers.clearCaches();
+            final long t0 = System.nanoTime();
             for (int r = 0; r + 4 < p.length; r += 4) {
                 final int x0 = Integer.parseInt(p[r].trim()), z0 = Integer.parseInt(p[r + 1].trim());
                 final int x1 = Integer.parseInt(p[r + 2].trim()), z1 = Integer.parseInt(p[r + 3].trim());
@@ -126,10 +150,17 @@ public class DynamicWaters {
                     }
                 }
             }
-            final StringBuilder sb = new StringBuilder(), raw = new StringBuilder();
+            final long built = (System.nanoTime() - t0) / 1_000_000L;
+            final StringBuilder sb = new StringBuilder(), raw = new StringBuilder(), radii = new StringBuilder();
             for (int i = 0; i < all.size(); i++) {
                 final com.AdamNew.dynamicwaters.river.RiverGraphEdge e = all.get(i);
                 raw.append(String.format(java.util.Locale.ROOT, "%d %.1f %.1f %.1f %.1f%n", i, e.source().x(), e.source().y(), e.drain().x(), e.drain().y()));
+                radii.append(i);
+                final double[] seg = e.fractal().segments;
+                for (int k = 0; k + 1 < seg.length; k += 2) {
+                    radii.append(' ').append(String.format(java.util.Locale.ROOT, "%.1f", HydrologyManager.waterRadiusAt(e, seg[k], seg[k + 1])));
+                }
+                radii.append('\n');
                 final Integer d = e.drainEdge() == null ? null : index.get(e.drainEdge());
                 sb.append(i).append(' ').append(e.width).append(' ').append(d == null ? -1 : d).append(' ').append(e.delta() ? 1 : 0)
                         .append(' ').append(String.format(java.util.Locale.ROOT, "%.1f %.1f",
@@ -141,10 +172,11 @@ public class DynamicWaters {
             try {
                 java.nio.file.Files.writeString(java.nio.file.Path.of(file), sb);
                 java.nio.file.Files.writeString(java.nio.file.Path.of(file + ".raw"), raw);
+                java.nio.file.Files.writeString(java.nio.file.Path.of(file + ".r"), radii);
             } catch (java.io.IOException e) {
                 com.mojang.logging.LogUtils.getLogger().error("[labLowlandEdges] write failed", e);
             }
-            com.mojang.logging.LogUtils.getLogger().info("[labLowlandEdges] done: {} edges", all.size());
+            com.mojang.logging.LogUtils.getLogger().info("[labLowlandEdges] done: {} edges, regions built in {} ms", all.size(), built);
         }, "DynamicWaters-LabLowlandEdges");
         t.setDaemon(true);
         t.start();
@@ -243,18 +275,19 @@ public class DynamicWaters {
         private static void syncPlayerRegions(net.minecraft.world.entity.player.Player playerEntity) {
             SENT_REGIONS.put(playerEntity.getUUID(), java.util.concurrent.ConcurrentHashMap.newKeySet());
             SENT_LOWLAND_REGIONS.put(playerEntity.getUUID(), java.util.concurrent.ConcurrentHashMap.newKeySet());
+            RiverHeadLakes.forget(playerEntity.getUUID());
             if (playerEntity instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-                if (!HydrologyManager.riversIn(serverPlayer.serverLevel())) {
+                if (!HydrologyManager.riversIn(com.AdamNew.dynamicwaters.platform.Compat.level(serverPlayer))) {
                     return;
                 }
 
                 if (Platform.isOwnPlayer(serverPlayer)) {
                     return;
                 }
-                long seed = serverPlayer.serverLevel().getSeed();
+                long seed = com.AdamNew.dynamicwaters.platform.Compat.level(serverPlayer).getSeed();
                 com.AdamNew.dynamicwaters.HydrologyManager.setSeed(seed);
 
-                int seaLevel = serverPlayer.serverLevel().getSeaLevel();
+                int seaLevel = com.AdamNew.dynamicwaters.platform.Compat.level(serverPlayer).getSeaLevel();
                 final WorldShape.Scale scale = HydrologyManager.riverScale();
                 Platform.sendToPlayer(
                         serverPlayer,
@@ -294,8 +327,8 @@ public class DynamicWaters {
                         final long key = ((long) (mrx + dx) << 32) | ((mrz + dz) & 0xFFFFFFFFL);
                         if (!sentLowland.add(key)) continue;
                         java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> mainRivers = com.AdamNew.dynamicwaters.MainRivers.getRegion(
-                            mrx + dx, mrz + dz, serverPlayer.serverLevel().getChunkSource().getGenerator(), serverPlayer.serverLevel(),
-                            serverPlayer.serverLevel().getChunkSource().randomState());
+                            mrx + dx, mrz + dz, com.AdamNew.dynamicwaters.platform.Compat.level(serverPlayer).getChunkSource().getGenerator(), com.AdamNew.dynamicwaters.platform.Compat.level(serverPlayer),
+                            com.AdamNew.dynamicwaters.platform.Compat.level(serverPlayer).getChunkSource().randomState());
                         Platform.sendToPlayer(
                             serverPlayer,
                             new com.AdamNew.dynamicwaters.network.SyncMainRiversPacket(mrx + dx, mrz + dz, mainRivers));
@@ -314,6 +347,7 @@ public class DynamicWaters {
         public static void onPlayerLogout(net.minecraft.world.entity.player.Player player) {
             SENT_REGIONS.remove(player.getUUID());
             SENT_LOWLAND_REGIONS.remove(player.getUUID());
+            RiverHeadLakes.forget(player.getUUID());
             com.AdamNew.dynamicwaters.async.MountainRiverScheduler.forget(player.getUUID());
         }
 
@@ -322,6 +356,7 @@ public class DynamicWaters {
             com.AdamNew.dynamicwaters.HydrologyManager.setSeed(level.getSeed());
             com.AdamNew.dynamicwaters.async.MountainRiverScheduler.onChunkWatched(player, level, chunkX, chunkZ);
             syncLowlandAround(player, level, chunkX, chunkZ);
+            RiverHeadLakes.watched(player, level, chunkX, chunkZ);
         }
 
         private static void syncLowlandAround(net.minecraft.server.level.ServerPlayer player,
@@ -384,10 +419,12 @@ public class DynamicWaters {
                             return 1;
                         }))
                 .then(net.minecraft.commands.Commands.literal("stats")
-                        .requires(src -> src.hasPermission(2))
+                        .requires(src -> com.AdamNew.dynamicwaters.platform.Compat.hasPermission(src, 2))
                         .executes(context -> {
-                            context.getSource().sendSuccess(() -> net.minecraft.network.chat.Component
-                                    .literal(com.AdamNew.dynamicwaters.terrain.WatershedStats.summary()), false);
+                            final String summary = com.AdamNew.dynamicwaters.terrain.WatershedStats.summary();
+                            context.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(summary), false);
+
+                            com.mojang.logging.LogUtils.getLogger().info("[DW stats]\n{}", summary);
                             HydrologyManager.labDumpFlow(context.getSource().getLevel());
                             return 1;
                         })
@@ -399,7 +436,7 @@ public class DynamicWaters {
                                     return 1;
                                 })))
                 .then(net.minecraft.commands.Commands.literal("trace")
-                        .requires(src -> src.hasPermission(2))
+                        .requires(src -> com.AdamNew.dynamicwaters.platform.Compat.hasPermission(src, 2))
                         .executes(context -> {
                             final String report = traceNearestRiver(context.getSource().getLevel(),
                                     context.getSource().getPosition().x, context.getSource().getPosition().z);
@@ -408,7 +445,7 @@ public class DynamicWaters {
                             return 1;
                         }))
                 .then(net.minecraft.commands.Commands.literal("bench")
-                        .requires(src -> src.hasPermission(2))
+                        .requires(src -> com.AdamNew.dynamicwaters.platform.Compat.hasPermission(src, 2))
                         .then(net.minecraft.commands.Commands
                                 .argument("chunks", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 8192))
                                 .executes(context -> {
@@ -559,13 +596,17 @@ public class DynamicWaters {
             player.sendSystemMessage(net.minecraft.network.chat.Component.empty());
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§bDynamic Waters is highly configurable! §7You can turn 2D and 3D rivers off or change them - their density, waterfalls, lakes, banks and much more - in the mod's config (Mods → Dynamic Waters → Config)."));
             player.sendSystemMessage(net.minecraft.network.chat.Component.empty());
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§bRiver tunnels are off by default. §7You can turn them on at the top of the config: the Lowland River Tunnels tab for 2D rivers and the Mountain River Tunnels tab for 3D rivers, where you can also set where they appear and how big they are."));
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§bRiver tunnels are off by default. §7You can turn them on in the config, under Tunnels: for 3D rivers and for 2D rivers separately, and there you can also set where they appear and how big they are."));
             player.sendSystemMessage(net.minecraft.network.chat.Component.empty());
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§fIf you encounter any bugs, crashes, or have suggestions, please join our Discord server:"));
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§9§nhttps://discord.gg/s6XMKJtEN5")
                     .withStyle(style -> style
-                            .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.OPEN_URL, "https://discord.gg/s6XMKJtEN5"))
-                            .withHoverEvent(new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, net.minecraft.network.chat.Component.literal("§9Click to join Discord")))));
+                            //? if >=26 {
+                            /*.withClickEvent(new ClickEvent.OpenUrl(java.net.URI.create("https://discord.gg/s6XMKJtEN5")))
+                            *///?} else {
+                            .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, "https://discord.gg/s6XMKJtEN5"))
+                            //?}
+                            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, net.minecraft.network.chat.Component.literal("§9Click to join Discord")))));
             player.sendSystemMessage(net.minecraft.network.chat.Component.empty());
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§e§oNote: Dynamic Waters is under active development. Some bugs may still occur."));
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§6After updating to a new version, creating a new world is highly recommended."));
@@ -575,8 +616,8 @@ public class DynamicWaters {
             player.sendSystemMessage(net.minecraft.network.chat.Component.empty());
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c[Click here to disable this message]")
                     .withStyle(style -> style
-                            .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/dynamicwaters disableWelcome"))
-                            .withHoverEvent(new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, net.minecraft.network.chat.Component.literal("§cDisable welcome message")))));
+                            .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/dynamicwaters disableWelcome"))
+                            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, net.minecraft.network.chat.Component.literal("§cDisable welcome message")))));
         }
     }
 }

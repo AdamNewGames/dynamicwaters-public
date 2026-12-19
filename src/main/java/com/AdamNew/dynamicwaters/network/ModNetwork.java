@@ -57,6 +57,10 @@ public class ModNetwork {
         registrar.playToClient(SyncMainRiversPacket.TYPE, SyncMainRiversPacket.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> receive(payload, ownServer(context))));
 
+        registrar.playToClient(SyncHeadLakePacket.TYPE, SyncHeadLakePacket.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() ->
+                    com.AdamNew.dynamicwaters.client.VanillaFlowClientEvents.receive(payload, ownServer(context))));
+
         registrar.playToClient(SyncFlowZonesPacket.TYPE, SyncFlowZonesPacket.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() ->
                     com.AdamNew.dynamicwaters.client.FlowZoneClient.receive(payload)));
@@ -92,6 +96,8 @@ public class ModNetwork {
                 com.AdamNew.dynamicwaters.client.FlowZoneClient.receive(payload));
         toClient(5, SyncLivingCurrentPacket.class, SyncLivingCurrentPacket::new, (payload, context) ->
                 com.AdamNew.dynamicwaters.client.LivingCurrentClient.receive(payload));
+        toClient(6, SyncHeadLakePacket.class, SyncHeadLakePacket::new, (payload, context) ->
+                com.AdamNew.dynamicwaters.client.VanillaFlowClientEvents.receive(payload, ownServer(context)));
     }
     *///?}
 }

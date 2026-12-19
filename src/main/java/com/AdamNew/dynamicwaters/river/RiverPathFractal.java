@@ -308,6 +308,185 @@ public class RiverPathFractal
         return min;
     }
 
+    /** Each point's distance down the course from its first, in blocks: see walked. Built on first use. */
+    private volatile double[] walked;
+
+    /** See walked: the distance down the course of each of its points, and the course's length last. */
+    public double[] walked()
+    {
+        double[] w = walked;
+        if (w != null) return w;
+        w = new double[segments.length / 2];
+        for (int i = 2, k = 1; i < segments.length; i += 2, k++)
+        {
+            final double dx = segments[i] - segments[i - 2], dy = segments[i + 1] - segments[i - 1];
+            w[k] = w[k - 1] + Math.sqrt(dx * dx + dy * dy);
+        }
+        walked = w;
+        return w;
+    }
+
+    /** The course's length, in blocks. */
+    public double length()
+    {
+        final double[] w = walked();
+        return w[w.length - 1];
+    }
+
+    /**
+     * {@link #nearestPoint}, and how far down the course that point lies: {@code out} is its (x, y) and its distance from
+     * the course's first point, in blocks. The same nearest segment as nearestPoint finds, so the same point. Behind the
+     * course's first point - off its first segment's start - the distance is less than 0, by how far behind; past its
+     * last, more than its length.
+     */
+    public double nearestPointAlong(double x, double y, double[] out)
+    {
+        double min = Double.MAX_VALUE;
+        int minIndex = -1;
+        final int last = segments.length - 2;
+        for (int g = 0, from = 0; from < last; g++, from += 2 * GROUP)
+        {
+            if (farther(g, x, y, min)) continue;
+            final int to = Math.min(from + 2 * GROUP, last);
+            for (int i = from; i < to; i += 2)
+            {
+                double d = RiverMathUtils.distancePointToLineSq(segments[i], segments[i + 1], segments[i + 2], segments[i + 3], x, y);
+                if (d < min)
+                {
+                    min = d;
+                    minIndex = i;
+                }
+            }
+        }
+        if (minIndex >= 0)
+        {
+            final double ax = segments[minIndex], ay = segments[minIndex + 1];
+            final double dx = segments[minIndex + 2] - ax, dy = segments[minIndex + 3] - ay;
+            final double lenSq = dx * dx + dy * dy;
+            final double raw = lenSq > 0 ? ((x - ax) * dx + (y - ay) * dy) / lenSq : 0.0;
+            final double t = Math.max(0.0, Math.min(1.0, raw));
+            out[0] = ax + t * dx;
+            out[1] = ay + t * dy;
+            final boolean first = minIndex == 0, lastOne = minIndex == last - 2;
+            final double along = first && raw < 0.0 || lastOne && raw > 1.0 ? raw : t;
+            out[2] = walked()[minIndex / 2] + along * Math.sqrt(lenSq);
+        }
+        return min;
+    }
+
+    /**
+     * {@link #nearestPoint} over the stretch of the course from {@code from} to {@code to} blocks down it alone, the ends
+     * of the stretch its ends: {@code out} is the nearest point's (x, y) and its distance down the course, within the
+     * stretch. Returns the square of the distance to it.
+     */
+    public double nearestPointIn(double x, double y, double from, double to, double[] out)
+    {
+        return nearestPointIn(x, y, from, to, Double.MAX_VALUE, out);
+    }
+
+    /**
+     * As {@link #nearestPointIn(double, double, double, double, double[])}, for a caller that has no use for a point
+     * {@code limitSq} off or further, a squared distance: where the stretch comes no nearer, {@code limitSq} or more is
+     * returned and {@code out} is left as it was. Its runs of segments further off than that are passed over unread.
+     */
+    public double nearestPointIn(double x, double y, double from, double to, double limitSq, double[] out)
+    {
+        final double[] w = walked();
+        final int lastSeg = w.length - 2;
+        if (lastSeg < 0)
+        {
+            out[0] = segments[0];
+            out[1] = segments[1];
+            out[2] = 0.0;
+            return (x - out[0]) * (x - out[0]) + (y - out[1]) * (y - out[1]);
+        }
+        // The segments the stretch covers: k0, on which it begins, to k1, on which it ends.
+        int lo = 0, hi = lastSeg;
+        while (lo < hi)
+        {
+            final int mid = (lo + hi + 1) >>> 1;
+            if (w[mid] <= from) lo = mid;
+            else hi = mid - 1;
+        }
+        final int k0 = lo;
+        lo = k0;
+        hi = lastSeg;
+        while (lo < hi)
+        {
+            final int mid = (lo + hi + 1) >>> 1;
+            if (w[mid] < to) lo = mid;
+            else hi = mid - 1;
+        }
+        final int k1 = lo;
+        double min = limitSq;
+        int minK = -1;
+        for (int g = k0 / GROUP; g * GROUP <= k1; g++)
+        {
+            if (farther(g, x, y, min)) continue;
+            final int end = Math.min(g * GROUP + GROUP - 1, k1);
+            for (int k = Math.max(g * GROUP, k0); k <= end; k++)
+            {
+                final double len = w[k + 1] - w[k];
+                final double t0 = len > 0.0 ? Math.max(0.0, (from - w[k]) / len) : 0.0;
+                final double t1 = len > 0.0 ? Math.min(1.0, (to - w[k]) / len) : 1.0;
+                final double ax = segments[2 * k], ay = segments[2 * k + 1];
+                final double dx = segments[2 * k + 2] - ax, dy = segments[2 * k + 3] - ay;
+                final double d = RiverMathUtils.distancePointToLineSq(ax + t0 * dx, ay + t0 * dy, ax + t1 * dx, ay + t1 * dy,
+                        x, y);
+                if (d < min)
+                {
+                    min = d;
+                    minK = k;
+                }
+            }
+        }
+        if (minK >= 0)
+        {
+            final double len = w[minK + 1] - w[minK];
+            final double t0 = len > 0.0 ? Math.max(0.0, (from - w[minK]) / len) : 0.0;
+            final double t1 = len > 0.0 ? Math.min(1.0, (to - w[minK]) / len) : 1.0;
+            final double ax = segments[2 * minK], ay = segments[2 * minK + 1];
+            final double dx = segments[2 * minK + 2] - ax, dy = segments[2 * minK + 3] - ay;
+            final double lenSq = dx * dx + dy * dy;
+            final double t = lenSq > 0.0 ? Mth.clamp(((x - ax) * dx + (y - ay) * dy) / lenSq, t0, t1) : t0;
+            out[0] = ax + t * dx;
+            out[1] = ay + t * dy;
+            out[2] = w[minK] + t * len;
+        }
+        return min;
+    }
+
+    /** The point {@code along} blocks down the course (clamped to it), into {@code out} as (x, y, unit dx, unit dy). */
+    public void pointAt(double along, double[] out)
+    {
+        final double[] w = walked();
+        final int n = w.length;
+        if (n < 2)
+        {
+            out[0] = segments[0];
+            out[1] = segments[1];
+            out[2] = 1.0;
+            out[3] = 0.0;
+            return;
+        }
+        int lo = 0, hi = n - 1;
+        while (hi - lo > 1)
+        {
+            final int mid = (lo + hi) >>> 1;
+            if (w[mid] <= along) lo = mid;
+            else hi = mid;
+        }
+        final double ax = segments[2 * lo], ay = segments[2 * lo + 1];
+        final double dx = segments[2 * hi] - ax, dy = segments[2 * hi + 1] - ay;
+        final double len = w[hi] - w[lo];
+        final double t = len > 0.0 ? Math.max(0.0, Math.min(1.0, (along - w[lo]) / len)) : 0.0;
+        out[0] = ax + t * dx;
+        out[1] = ay + t * dy;
+        final double l = Math.sqrt(dx * dx + dy * dy);
+        out[2] = l > 0.0 ? dx / l : 1.0;
+        out[3] = l > 0.0 ? dy / l : 0.0;
+    }
+
     /** How many segments either side of a point of the course its bend is measured over - see nearestBend. */
     private static final int BEND_SPAN = 3;
 

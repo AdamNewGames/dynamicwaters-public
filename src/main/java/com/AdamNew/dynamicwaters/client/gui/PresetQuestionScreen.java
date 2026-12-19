@@ -59,6 +59,11 @@ public final class PresetQuestionScreen extends DWScreen {
     }
 
     @Override
+    protected boolean ownScale() {
+        return false;
+    }
+
+    @Override
     protected void init() {
         boxW = Math.min(400, this.width - 24);
         lines = this.font.split(text(), boxW - 2 * PAD);
@@ -73,7 +78,7 @@ public final class PresetQuestionScreen extends DWScreen {
         final int w = (boxW - 2 * PAD - 2 * GAP) / 3;
         final int x = boxX + PAD;
         addRenderableWidget(Button.builder(Component.translatable("dynamicwaters.gui.presetQuestion.use"), b -> {
-            preset.apply();
+            ConfigWriter.apply(preset);
             onClose();
         }).bounds(x, y, w, BUTTON_H).build());
         addRenderableWidget(Button.builder(Component.translatable("dynamicwaters.gui.presetQuestion.keep"), b -> onClose())
@@ -122,9 +127,9 @@ public final class PresetQuestionScreen extends DWScreen {
     @Override
     public void tick() {
         super.tick();
-        if (DWConfigScreen.LAB_SHOT == null || this.minecraft.getOverlay() != null || ++labTicks != 20) return;
-        DWConfigScreen.labShot("question");
-        preset.apply();
+        if (ConfigLab.FOLDER == null || this.minecraft.getOverlay() != null || ++labTicks != 20) return;
+        ConfigLab.shot("question");
+        ConfigWriter.apply(preset);
         TerrainPreset.markAsked(preset);
         this.minecraft.setScreen(DWConfigScreen.onPresets(parent));
     }

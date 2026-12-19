@@ -30,8 +30,13 @@ public final class SurfaceGround {
     static {
         MethodHandle newContext = null, updateXZ = null, updateY = null, applyRule = null, tryApply = null;
         try {
+            //? if >=26 {
+            /*            final Class<?>[] made = {SurfaceSystem.class, RandomState.class, ChunkAccess.class, NoiseChunk.class,
+                    Function.class, WorldGenerationContext.class, java.util.Set.class};
+            *///?} else {
             final Class<?>[] made = {SurfaceSystem.class, RandomState.class, ChunkAccess.class, NoiseChunk.class,
                     Function.class, Registry.class, WorldGenerationContext.class};
+            //?}
             Class<?> context = null, rule = null;
             for (Class<?> c : SurfaceRules.class.getDeclaredClasses()) {
                 if (context == null && java.util.Arrays.stream(c.getDeclaredConstructors())
@@ -45,20 +50,22 @@ public final class SurfaceGround {
             final MethodHandles.Lookup lookup = MethodHandles.lookup();
             final Constructor<?> make = context.getDeclaredConstructor(made);
             make.setAccessible(true);
-            newContext = lookup.unreflectConstructor(make).asType(MethodType.methodType(Object.class,
-                    SurfaceSystem.class, RandomState.class, ChunkAccess.class, NoiseChunk.class, Function.class,
-                    Registry.class, WorldGenerationContext.class));
+            newContext = lookup.unreflectConstructor(make).asType(MethodType.methodType(Object.class, made));
 
             final Method xz = only(context, void.class, int.class, int.class);
+            //? if >=26 {
+            /*final Method y = only(context, void.class, int.class, int.class, int.class, int.class);
+            *///?} else {
             final Method y = only(context, void.class, int.class, int.class, int.class, int.class, int.class, int.class);
+            //?}
 
             final Method apply = only(rule, BlockState.class, int.class, int.class, int.class);
             if (xz == null || y == null || apply == null) throw new IllegalStateException("surface rule methods not found");
             xz.setAccessible(true);
             updateXZ = lookup.unreflect(xz).asType(MethodType.methodType(void.class, Object.class, int.class, int.class));
             y.setAccessible(true);
-            updateY = lookup.unreflect(y).asType(MethodType.methodType(void.class, Object.class, int.class, int.class,
-                    int.class, int.class, int.class, int.class));
+            final Class<?>[] yParams = y.getParameterTypes();
+            updateY = lookup.unreflect(y).asType(MethodType.methodType(void.class, Object.class).appendParameterTypes(yParams));
             applyRule = lookup.unreflect(Function.class.getMethod("apply", Object.class))
                     .asType(MethodType.methodType(Object.class, Object.class, Object.class));
             apply.setAccessible(true);
@@ -110,13 +117,22 @@ public final class SurfaceGround {
         try {
             if (rule == null) {
                 final Function<BlockPos, Holder<Biome>> biomes = level.getBiomeManager()::getBiome;
+                //? if >=26 {
+                /*context = NEW_CONTEXT.invokeExact(random.surfaceSystem(), random, chunk, noise.get(), (Function) biomes,
+                        new WorldGenerationContext(generator, level), (java.util.Set) null);
+                *///?} else {
                 context = NEW_CONTEXT.invokeExact(random.surfaceSystem(), random, chunk, noise.get(), (Function) biomes,
                         (Registry) level.registryAccess().registryOrThrow(Registries.BIOME),
                         new WorldGenerationContext(generator, level));
+                //?}
                 rule = APPLY_RULE.invokeExact((Object) generator.generatorSettings().value().surfaceRule(), context);
             }
             UPDATE_XZ.invokeExact(context, x, z);
+            //? if >=26 {
+            /*UPDATE_Y.invokeExact(context, 1, 1, Integer.MIN_VALUE, y);
+            *///?} else {
             UPDATE_Y.invokeExact(context, 1, 1, Integer.MIN_VALUE, x, y, z);
+            //?}
             final BlockState laid = (BlockState) TRY_APPLY.invokeExact(rule, x, y, z);
             return laid != null ? laid : generator.generatorSettings().value().defaultBlock();
         } catch (Throwable t) {

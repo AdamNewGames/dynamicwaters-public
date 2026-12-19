@@ -1,4 +1,9 @@
 {
-  "type": "minecraft:constant",
-  "argument": 100.0
+  "type": "minecraft:clamp",
+  "input": {
+    "type": "minecraft:constant",
+    "argument": 100.0
+  },
+  "min": -100.0,
+  "max": 100.0
 }

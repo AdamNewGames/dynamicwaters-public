@@ -21,7 +21,11 @@ import net.minecraft.core.Direction;
 @Mixin(FlowingFluid.class)
 public class FlowingFluidMixin {
     @Inject(method = "isWaterHole", at = @At("HEAD"), cancellable = true)
+    //? if >=26 {
+    /*private void dynamicwaters_isWaterHole(BlockGetter level, BlockPos pos, BlockState state, BlockPos spreadPos, BlockState spreadState, CallbackInfoReturnable<Boolean> cir) {
+    *///?} else {
     private void dynamicwaters_isWaterHole(BlockGetter level, net.minecraft.world.level.material.Fluid fluid, BlockPos pos, BlockState state, BlockPos spreadPos, BlockState spreadState, CallbackInfoReturnable<Boolean> cir) {
+    //?}
         final FluidState here = state.getFluidState();
         if (here.hasProperty(FlowingFluid.FALLING) && here.getValue(FlowingFluid.FALLING)) {
             return;

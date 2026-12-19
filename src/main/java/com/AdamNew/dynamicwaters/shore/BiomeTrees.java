@@ -16,7 +16,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 import net.minecraft.world.level.levelgen.feature.WeightedPlacedFeature;
 import net.minecraft.world.level.levelgen.feature.configurations.RandomFeatureConfiguration;
+//? if <26 {
 import net.minecraft.world.level.levelgen.feature.configurations.RandomPatchConfiguration;
+//?}
 import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider;
 import net.minecraft.util.valueproviders.IntProvider;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
@@ -94,12 +96,15 @@ public final class BiomeTrees {
     }
 
     private static double tries(Holder<PlacedFeature> placed) {
+        //? if <26 {
         try {
             if (placed.value().feature().value().config() instanceof RandomPatchConfiguration patch) {
                 return Math.max(1, patch.tries());
             }
         } catch (Throwable ignored) {
         }
+        //?}
+
         return 1.0;
     }
 
@@ -173,14 +178,22 @@ public final class BiomeTrees {
             return;
         }
         if (o instanceof WeightedPlacedFeature weighted) {
+            //? if >=26 {
+            /*walk(weighted.feature(), w, depth);
+            *///?} else {
             walk(weighted.feature, w, depth);
+            //?}
             return;
         }
         if (o instanceof BlockStateProvider provider) {
             final RandomSource random = RandomSource.create(0x5EEDL);
             for (int k = 0; k < PROVIDER_SAMPLES; k++) {
                 try {
+                    //? if >=26 {
+                    /*                    walk(provider.getState(null, random, new BlockPos(k * 97 - 1500, 64, k * 61 - 900)), w, depth + 1);
+                    *///?} else {
                     walk(provider.getState(random, new BlockPos(k * 97 - 1500, 64, k * 61 - 900)), w, depth + 1);
+                    //?}
                 } catch (Throwable ignored) {
                     break;
                 }
@@ -191,6 +204,15 @@ public final class BiomeTrees {
         if (o instanceof RandomFeatureConfiguration random) {
             final double outer = w.weight;
             double rest = 1.0;
+            //? if >=26 {
+            /*for (WeightedPlacedFeature f : random.features()) {
+                w.weight = outer * rest * f.chance();
+                walk(f.feature(), w, depth + 1);
+                rest *= 1.0 - f.chance();
+            }
+            w.weight = outer * rest;
+            walk(random.defaultFeature(), w, depth + 1);
+            *///?} else {
             for (WeightedPlacedFeature f : random.features) {
                 w.weight = outer * rest * f.chance;
                 walk(f.feature, w, depth + 1);
@@ -198,6 +220,7 @@ public final class BiomeTrees {
             }
             w.weight = outer * rest;
             walk(random.defaultFeature, w, depth + 1);
+            //?}
             w.weight = outer;
             return;
         }

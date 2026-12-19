@@ -14,11 +14,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class LivingEntityMixin {
     private static final boolean LAB_CLIENT_FLOW = Boolean.getBoolean("dynamicwaters.labClientFlow");
 
+    private static final boolean LAB_VIEW_SHOT = System.getProperty("dynamicwaters.labViewShot") != null
+            || System.getProperty("dynamicwaters.labConfigShot") != null;
+
     @Inject(method = "tick", at = @At("TAIL"))
     private void dynamicwaters$pushMobsInRiver(CallbackInfo ci) {
         LivingEntity entity = (LivingEntity)(Object)this;
         if (LAB_CLIENT_FLOW && entity instanceof Player && entity.level().isClientSide() && entity.tickCount % 20 == 0) {
             HydrologyManager.labClientFlow(entity);
+        }
+        if (LAB_VIEW_SHOT && entity instanceof Player && entity.level().isClientSide()) {
+            com.AdamNew.dynamicwaters.client.LabViewShot.tick(entity);
         }
 
         if (entity.isInWater() && entity.isPushedByFluid()) {

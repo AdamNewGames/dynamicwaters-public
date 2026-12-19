@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 public class LocateRiverTerrainCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("locate_river_terrain")
-            .requires(source -> source.hasPermission(2))
+            .requires(source -> com.AdamNew.dynamicwaters.platform.Compat.hasPermission(source, 2))
             .executes(context -> {
                 CommandSourceStack source = context.getSource();
                 Vec3 pos = source.getPosition();

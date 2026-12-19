@@ -16,6 +16,60 @@ public class WatershedPath {
         return rise >= CLIFF_DROP || (rise >= SHEER_DROP && i > 0 && ys[i] == ys[i - 1]);
     }
 
+    public int gorgeFallAt(int node) {
+        gorges();
+        final int[] g = gorgeFalls;
+        return node >= 0 && node < g.length ? g[node] : 0;
+    }
+
+    public int gorgeFaceAt(int node) {
+        gorges();
+        final int[] f = gorgeFaces;
+        return node >= 0 && node < f.length ? f[node] : -1;
+    }
+
+    public int cutFallAt(int node) {
+        gorges();
+        final int[] g = cutFalls;
+        return node >= 0 && node < g.length ? g[node] : 0;
+    }
+
+    public int cutFaceAt(int node) {
+        gorges();
+        final int[] f = cutFaces;
+        return node >= 0 && node < f.length ? f[node] : -1;
+    }
+
+    private void gorges() {
+        if (gorgeFaces != null) return;
+        final int n = Math.min(validNodeCount, segmentsY.length);
+        final int[] g = new int[Math.max(n, 1)], f = new int[Math.max(n, 1)];
+        final int[] cg = new int[Math.max(n, 1)], cf = new int[Math.max(n, 1)];
+        java.util.Arrays.fill(f, -1);
+        java.util.Arrays.fill(cf, -1);
+        for (int i = n - 2; i >= 0; i--) {
+            final int rise = segmentsY[i + 1] - segmentsY[i];
+            if (rise >= com.AdamNew.dynamicwaters.terrain.BasinTile.TALL_FALL_MIN) {
+                g[i] = rise;
+                f[i] = i;
+            } else if (rise == 0) {
+                g[i] = g[i + 1];
+                f[i] = f[i + 1];
+            }
+            if (isFall(segmentsY, i)) {
+                cg[i] = rise;
+                cf[i] = i;
+            } else if (rise == 0) {
+                cg[i] = cg[i + 1];
+                cf[i] = cf[i + 1];
+            }
+        }
+        cutFalls = cg;
+        cutFaces = cf;
+        gorgeFalls = g;
+        gorgeFaces = f;
+    }
+
     public static final double FALL_FACE_T = 0.8;
 
     public static final double FALL_FACE_REACH = 3.0;
@@ -72,6 +126,44 @@ public class WatershedPath {
         return low + (int) Math.round((high - low) * s * s * (3.0 - 2.0 * s));
     }
 
+    public static final double GORGE_RAMP_OUT = 8.0;
+
+    public int gorgeRampAt(int face, double x, double z, double distance, double out, int ground) {
+        final int n = Math.min(Math.min(validNodeCount, segmentsY.length), segmentsX.length);
+        if (face < 0 || face + 1 >= n) return Integer.MIN_VALUE;
+        final int low = segmentsY[face];
+        final double wing = fallWing(low, segmentsY[face + 1]);
+        if (ground <= low) return Integer.MIN_VALUE;
+
+        double upSq = Double.MAX_VALUE;
+        for (int i = face; i < n - 1; i++) {
+            final double ax = i == face ? Mth.lerp(FALL_FACE_T, segmentsX[i], segmentsX[i + 1]) : segmentsX[i];
+            final double az = i == face ? Mth.lerp(FALL_FACE_T, segmentsZ[i], segmentsZ[i + 1]) : segmentsZ[i];
+            final double sx = segmentsX[i + 1] - ax, sz = segmentsZ[i + 1] - az;
+            final double lenSq = sx * sx + sz * sz;
+            final double t = lenSq > 0.0 ? Mth.clamp(((x - ax) * sx + (z - az) * sz) / lenSq, 0.0, 1.0) : 0.0;
+            final double px = x - (ax + t * sx), pz = z - (az + t * sz);
+            upSq = Math.min(upSq, px * px + pz * pz);
+        }
+        final double across = Math.sqrt(Math.max(0.0, upSq - distance * distance));
+        final double nearer = Math.max(0.0, Math.sqrt(upSq) - distance);
+        final double k = Mth.clamp(out / GORGE_RAMP_OUT, 0.0, 1.0);
+        final double below = Mth.lerp(k * k * (3.0 - 2.0 * k), across, nearer);
+        if (below >= wing) return Integer.MIN_VALUE;
+        final double s = 1.0 - Mth.clamp(below / wing, 0.0, 1.0);
+        return low + (int) Math.floor((ground - low) * s * s * (3.0 - 2.0 * s));
+    }
+
+    public int levelUpFrom(double along, double blocks) {
+        final int n = Math.min(validNodeCount, segmentsY.length);
+        if (n <= 1) return n == 1 ? segmentsY[0] : 0;
+        final double a = Mth.clamp(along + blocks / NODE_SPACING, 0.0, n - 1.0);
+        final int i = Math.min(n - 2, (int) Math.floor(a));
+        final double t = a - i;
+        if (isFall(segmentsY, i)) return t > FALL_FACE_T ? segmentsY[i + 1] : segmentsY[i];
+        return (int) Math.round(segmentsY[i] + t * (segmentsY[i + 1] - segmentsY[i]));
+    }
+
     public final double[] segmentsX;
     public final double[] segmentsZ;
     public final int[] segmentsY;
@@ -87,9 +179,13 @@ public class WatershedPath {
     private final double[] curvature;
     private final double[] slope;
 
+    private final double[] widthForm;
+
     volatile HydrologyManager.Ravine ravine;
 
     volatile HydrologyManager.Ravine feeds;
+
+    volatile double[] seaRun;
 
     volatile HydrologyManager.Ravine below;
 
@@ -103,7 +199,15 @@ public class WatershedPath {
 
     volatile WatershedPath mouthInto;
 
+    volatile int mouthIntoY = Integer.MIN_VALUE;
+
     volatile double[] isles;
+
+    private volatile int[] gorgeFalls, gorgeFaces;
+
+    private volatile int[] cutFalls, cutFaces;
+
+    volatile int[] roofAway;
 
     public WatershedPath(int nodeCount, int validNodeCount, boolean hitMainRiver, double[] segmentsX,
             double[] segmentsZ, int[] segmentsY, int[] segmentsTerrainY, double[] segmentWidths) {
@@ -148,6 +252,12 @@ public class WatershedPath {
                 slope[j] = Math.max(0, segmentsY[up] - segmentsY[dn]) / (la + lb);
             }
         }
+        this.widthForm = com.AdamNew.dynamicwaters.terrain.ChannelForm.widthForm(segmentsX, segmentsZ, segmentsY,
+                segmentsTerrainY, segmentWidths, Math.min(Math.min(validNodeCount, nodeCount), segmentWidths.length));
+    }
+
+    private double formAt(int i) {
+        return widthForm.length == 0 ? 1.0 : widthForm[Mth.clamp(i, 0, widthForm.length - 1)];
     }
 
     public double influenceMinX() {
@@ -164,6 +274,15 @@ public class WatershedPath {
 
     public double influenceMaxZ() {
         return maxZ + queryMargin;
+    }
+
+    private static final double BOX_MARGIN = 1.0E-3;
+
+    public double nodeBoxDistSq(double x, double z) {
+        if (validNodeCount > nodeCount) return 0.0;
+        final double ox = Math.max(Math.max(minX - BOX_MARGIN - x, x - maxX - BOX_MARGIN), 0.0);
+        final double oz = Math.max(Math.max(minZ - BOX_MARGIN - z, z - maxZ - BOX_MARGIN), 0.0);
+        return ox * ox + oz * oz;
     }
 
     public RiverNodeData getClosestNodeData(double x, double z) {
@@ -220,7 +339,7 @@ public class WatershedPath {
             }
         }
 
-        double projY, projTerrainY, projWidth, projCurv, projSlope;
+        double projY, projTerrainY, projWidth, projCurv, projSlope, projForm;
 
         double sideSign = 1.0;
         if (bestIsPoint || bestIdx >= searchCount - 1) {
@@ -229,6 +348,7 @@ public class WatershedPath {
             projWidth = segmentWidths[bestIdx];
             projCurv = curvature[bestIdx];
             projSlope = slope[bestIdx];
+            projForm = formAt(bestIdx);
             if (bestIdx > 0) {
                 final double fx = segmentsX[bestIdx - 1] - segmentsX[bestIdx];
                 final double fz = segmentsZ[bestIdx - 1] - segmentsZ[bestIdx];
@@ -241,6 +361,7 @@ public class WatershedPath {
             sideSign = fx * pz - fz * px >= 0.0 ? 1.0 : -1.0;
             projCurv = curvature[s] + bestT * (curvature[s + 1] - curvature[s]);
             projSlope = slope[s] + bestT * (slope[s + 1] - slope[s]);
+            projForm = formAt(s) + bestT * (formAt(s + 1) - formAt(s));
             final int i = bestIdx;
             final double t = bestT;
             final int yDiff = segmentsY[i + 1] - segmentsY[i];
@@ -313,6 +434,7 @@ public class WatershedPath {
                 projWidth, dist, flowDir, bestIdx, dist * sideSign, projCurv, projSlope, bankFloor, beyondEnd,
                 smoothedAlong(curvature, along, false), smoothedAlong(slope, along, true));
         data.along = along;
+        data.widthForm = projForm;
         return data;
     }
 
@@ -358,6 +480,8 @@ public class WatershedPath {
 
         public double along;
 
+        public double widthForm = Double.NaN;
+
         public RiverNodeData(double x, double z, int y, int terrainY, double width, double distance, Vec3 flowDir,
                 int nodeIndex) {
             this(x, z, y, terrainY, width, distance, flowDir, nodeIndex, distance, 0.0, 0.0, Integer.MIN_VALUE, false);
@@ -394,6 +518,7 @@ public class WatershedPath {
             final RiverNodeData data = new RiverNodeData(x, z, y, terrainY, width, distance, flowDir, nodeIndex, lateral,
                     curvature, slope, bankFloor, beyondEnd, paceCurvature, paceSlope);
             data.along = along;
+            data.widthForm = widthForm;
             return data;
         }
     }

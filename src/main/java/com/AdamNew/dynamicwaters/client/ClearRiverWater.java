@@ -27,21 +27,38 @@ public final class ClearRiverWater {
     private ClearRiverWater() {
     }
 
+    //? if >=26 {
+    /*    public static void apply(Camera camera, float renderDistance, net.minecraft.client.renderer.fog.FogData fog) {
+        final float share = share(camera);
+        if (share <= 0.0F) return;
+        fog.environmentalEnd = Mth.lerp(share, fog.environmentalEnd, Math.max(fog.environmentalEnd, renderDistance));
+        fog.skyEnd = fog.environmentalEnd;
+        fog.cloudEnd = fog.environmentalEnd;
+    }
+    *///?} else {
     public static void apply(Camera camera, float farPlaneDistance) {
+        final float share = share(camera);
+        if (share <= 0.0F) return;
+        final float end = RenderSystem.getShaderFogEnd();
+        RenderSystem.setShaderFogEnd(Mth.lerp(share, end, Math.max(end, farPlaneDistance)));
+    }
+    //?}
+
+    private static float share(Camera camera) {
         final long now = Util.getMillis();
         final float step = last == 0L ? 0.0F : Math.min(250L, now - last) / EASE_MS;
         last = now;
         if (camera.getFluidInCamera() != FogType.WATER || !Config.CLEAR_RIVER_WATER.get()) {
             wasUnder = false;
             clear = 0.0F;
-            return;
+            return 0.0F;
         }
         if (camera.getEntity() instanceof LivingEntity living
                 && (living.hasEffect(MobEffects.BLINDNESS) || living.hasEffect(MobEffects.DARKNESS))) {
-            return;
+            return 0.0F;
         }
         final ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) return;
+        if (level == null) return 0.0F;
         final boolean inRiver = inRiver(level, camera.getBlockPosition());
         if (!wasUnder) {
             clear = inRiver ? 1.0F : 0.0F;
@@ -49,9 +66,7 @@ public final class ClearRiverWater {
         } else {
             clear = inRiver ? Math.min(1.0F, clear + step) : Math.max(0.0F, clear - step);
         }
-        if (clear <= 0.0F) return;
-        final float end = RenderSystem.getShaderFogEnd();
-        RenderSystem.setShaderFogEnd(Mth.lerp(clear, end, Math.max(end, farPlaneDistance)));
+        return clear;
     }
 
     private static boolean inRiver(ClientLevel level, BlockPos pos) {

@@ -26,7 +26,7 @@ public final class BasinTile {
     public static final int REGION_SIZE = HydrologyManager.WATERSHED_REGION_SIZE;
     public static final int REGIONS_PER_SIDE = TILE_SIZE / REGION_SIZE;
 
-    public static final int ALGORITHM_VERSION = 106;
+    public static final int ALGORITHM_VERSION = 148;
 
     static final int CS = CoarseHeightField.CELL_SHIFT;
     static final int CELL = CoarseHeightField.CELL_SIZE;
@@ -47,9 +47,9 @@ public final class BasinTile {
     public static final double NODE_SPACING = 3.0;
 
     static final double MIN_WIDTH = 2.5;
-    static final double MAX_WIDTH = 20.0;
-    static final double WIDTH_K = 0.564;
-    static final double WIDTH_POWER = 0.42;
+    static final double MAX_WIDTH = 13.0;
+    static final double WIDTH_K = 0.6;
+    static final double WIDTH_POWER = 0.35;
 
     static double riverWidth(double rain) {
         return Mth.clamp(WIDTH_K * Math.pow(rain, WIDTH_POWER), MIN_WIDTH, MAX_WIDTH)
@@ -69,15 +69,19 @@ public final class BasinTile {
     static final float UNDER_DIVE = 6.0f;
 
     static final int UNDER_COVER = 12;
-    static final int UNDER_MIN_CELLS = 4;
-
-    static final int UNDER_GAP = 12;
 
     static final int UNDER_CLEAR = 6;
 
     static final int UNDER_SEAM = 6;
 
     static final int UNDER_DIVE_CELLS = 32;
+
+    static final int UNDER_FALL_LEAST = 7, UNDER_FALL_MOST = 14;
+
+    static final double UNDER_JOINT_LEAST = 12.0, UNDER_JOINT_MOST = 22.0, UNDER_JOINT_SWING = 7.0;
+    static final double UNDER_JOINT_PER_WIDTH = 1.5, UNDER_JOINT_EASE = 12.0;
+
+    static final double UNDER_RIVER_APART = 12.0;
 
     static final float CAVE_SPIKE = 5.0f;
 
@@ -114,12 +118,20 @@ public final class BasinTile {
     static final int MAIN_MOUTH_GORGE_CELLS = 3;
     static final int JOIN_SCAN_CELLS = 16;
 
+    static final int SEAM_MAIN_CELLS = 4;
+
+    static final int FLOODED_DEPTH = 2, FLOODED_DEEP = 4, FLOODED_CELLS = 40, FLOODED_DEEP_CELLS = 8;
+
     static final float SEA_JOIN_RISE = 4.0f;
 
     static final int SEA_SHORE_CELLS = 2;
 
     static final double MAIN_JOIN_WIDTH = 0.75;
     static final double MAIN_JOIN_TAPER = 64.0;
+
+    static final double MAIN_KEEP_TAPER = 600.0;
+
+    static final double MAIN_KEEP_EASE = 240.0;
 
     static final int GORGE_STAT_DEPTH = 12;
 
@@ -167,6 +179,14 @@ public final class BasinTile {
 
     static final int CLIFF_SLOT_DEPTH = 12;
 
+    static final double STEEP_FALL_RISE = 2.5;
+
+    public static final int TALL_FALL_MIN = 20;
+    static final double TALL_FALL_RISE = 2.0;
+    static final int TALL_FALL_RARE = 2;
+
+    static final double TALL_FALL_WIDER = 8.0;
+
     static final int STEP_MIN_FALL = WatershedPath.SHEER_DROP;
     static final int STEP_MIN_POOL_NODES = 2;
     static final int STEP_MAX_POOL_NODES = 8;
@@ -178,9 +198,12 @@ public final class BasinTile {
     static final int JUNCTION_HEAD_GROUND = 2;
 
     static final double ALONGSIDE_GAP = 4.0;
-    static final int ALONGSIDE_DROP = 4;
+
+    static final int ALONGSIDE_DROP = 12;
 
     static final int JUNCTION_RAISE = 4, JUNCTION_RAISE_NODES = 12;
+
+    static final int JUNCTION_RAISE_LONG = 32;
 
     static final float ROUTE_NOISE = 0.05f;
 
@@ -192,19 +215,69 @@ public final class BasinTile {
 
     static final double[] JUNCTION_TURN = { 1.0, 0.55, 0.22 };
 
+    static final double JUNCTION_WIDEN = 4.0;
+    static final double JUNCTION_WIDEN_MIN = 12.0;
+
     static final double JUNCTION_Y = 60.0;
     static final double JUNCTION_APART = 65.0;
     static final double JUNCTION_MAX_TURN = 35.0;
 
     static final double MEANDER_WAVELENGTH = 6.5;
-    static final double MEANDER_AMPLITUDE = 0.4;
-    static final double MEANDER_STRENGTH_SPAN = 4.3;
     static final double MEANDER_MAX_SWING = 60.0;
+
+    static final double MEANDER_TURN_LEAST = 0.6, MEANDER_TURN_MOST = 1.45, MEANDER_TURN_WAVES = 3.0;
+
+    static final double MEANDER_SIZE_SMALL = 2.5, MEANDER_SIZE_FULL = 7.0, MEANDER_SIZE_LEAST = 0.55;
+    private static final double KINO_SKEW = 1.0 / 32.0, KINO_FAT = 1.0 / 192.0;
+    private static final int KINO_TURNS = 16, KINO_SAMPLES = 128;
+    private static final double KINO_TURN_TOP = 1.5;
+
+    private static final float[][] KINO = kinoshitaTable();
+
+    private static float[][] kinoshitaTable() {
+        final float[][] table = new float[KINO_TURNS][KINO_SAMPLES];
+        final int steps = 2048;
+        final double[] xs = new double[steps + 1], ys = new double[steps + 1];
+        for (int k = 0; k < KINO_TURNS; k++) {
+            final double w = KINO_TURN_TOP * k / (KINO_TURNS - 1);
+            double x = 0.0, y = 0.0, mean = 0.0;
+            for (int i = 0; i < steps; i++) {
+                final double p = (i + 0.5) / steps * Math.PI * 2.0;
+                final double th = w * Math.sin(p) + w * w * w * (KINO_SKEW * Math.cos(3.0 * p) - KINO_FAT * Math.sin(3.0 * p));
+                x += Math.cos(th) * Math.PI * 2.0 / steps;
+                y += Math.sin(th) * Math.PI * 2.0 / steps;
+                xs[i + 1] = x;
+                ys[i + 1] = y;
+                mean += y;
+            }
+            mean /= steps;
+            final double length = xs[steps];
+            int i = 0;
+            for (int m = 0; m < KINO_SAMPLES; m++) {
+                final double at = length * m / KINO_SAMPLES;
+                while (i < steps - 1 && xs[i + 1] < at) i++;
+                final double t = xs[i + 1] > xs[i] ? (at - xs[i]) / (xs[i + 1] - xs[i]) : 0.0;
+                table[k][m] = (float) ((Mth.lerp(t, ys[i], ys[i + 1]) - mean) / length);
+            }
+        }
+        return table;
+    }
+
+    static double kinoshita(double turn, double phase) {
+        final double kt = Mth.clamp(turn / KINO_TURN_TOP * (KINO_TURNS - 1), 0.0, KINO_TURNS - 1.0001);
+        final int k = (int) kt;
+        final double ks = kt - k;
+        double u = phase / (Math.PI * 2.0);
+        u = (u - Math.floor(u)) * KINO_SAMPLES;
+        final int m = (int) u % KINO_SAMPLES, m1 = (m + 1) % KINO_SAMPLES;
+        final double ms = u - Math.floor(u);
+        return Mth.lerp(ks, Mth.lerp(ms, KINO[k][m], KINO[k][m1]), Mth.lerp(ms, KINO[k + 1][m], KINO[k + 1][m1]));
+    }
 
     static final double MEANDER_WAVE_SPREAD = 0.4;
     static final double MEANDER_WAVE_CELLS = 12.0;
 
-    static final double MEANDER_ROOM_RISE = 4.0;
+    static final double MEANDER_ROOM_RISE = 8.0;
     static final double MEANDER_ROOM_PER_WIDTH = 0.25;
     static final double MEANDER_EDGE_SHARE = 1.0;
 
@@ -214,7 +287,7 @@ public final class BasinTile {
 
     static final double MEANDER_FLAT_SLOPE = 0.02;
     static final double MEANDER_STEEP_SLOPE = 0.15;
-    static final double MEANDER_STEEP_SHARE = 0.4;
+    static final double MEANDER_STEEP_SHARE = 0.7;
 
     static final double MEANDER_MOUTH_FADE = 32.0;
     static final double MEANDER_SOURCE_FADE = 24.0;
@@ -239,7 +312,26 @@ public final class BasinTile {
     static final double MEANDER_JOIN_BLEND = 24.0;
     static final double MEANDER_JOIN_PER_BLOCK = 2.5;
 
+    static final double MEANDER_OPEN_RATE = 1.0;
+
     static final double MEANDER_SPIKE = 3.0;
+
+    static final int SWAY_SMOOTH_LEAST = 3;
+
+    static final double BEND_LEAST = 0.8, BEND_SIGMA = 0.5;
+    static final int BEND_PASSES = 6;
+
+    static double bendRadius(double[] nodes, int n, int k, int reach) {
+        final int a = Math.max(0, k - reach), b = Math.min(n - 1, k + reach);
+        if (a == k || b == k) return 1.0E9;
+        final double t1 = Math.atan2(nodes[k * 3 + 1] - nodes[a * 3 + 1], nodes[k * 3] - nodes[a * 3]);
+        final double t2 = Math.atan2(nodes[b * 3 + 1] - nodes[k * 3 + 1], nodes[b * 3] - nodes[k * 3]);
+        double turn = Math.abs(t2 - t1);
+        if (turn > Math.PI) turn = 2.0 * Math.PI - turn;
+        final double arc = Math.hypot(nodes[k * 3] - nodes[a * 3], nodes[k * 3 + 1] - nodes[a * 3 + 1])
+                + Math.hypot(nodes[b * 3] - nodes[k * 3], nodes[b * 3 + 1] - nodes[k * 3 + 1]);
+        return turn < 1.0E-6 ? 1.0E9 : arc / turn;
+    }
 
     static final double MEANDER_NECK_SHARE = 1.0;
     static final double MEANDER_NECK_MIN = 8.0;
@@ -259,13 +351,26 @@ public final class BasinTile {
     static final double BEND_SPAN_WIDTHS = 1.0;
     static final int BEND_EASE_ROUNDS = 24;
 
+    static final double APART_BANK = 4.0;
+    static final double APART_NET = 3.0, APART_NET_WIDTHS = 2.0, APART_NET_MORE = 24.0;
+    static final double APART_STEP = 2.0;
+    static final int APART_ROUNDS = 12;
+    static final int APART_SPREAD = 4;
+    static final double APART_EDGE = 24.0, APART_EDGE_FULL = 48.0;
+    static final int APART_MOUTH_NODES = 6;
+
+    static final double APART_JOIN = 2.0;
+    static final int APART_JOIN_OWN = 12;
+
+    static final int ELBOW_NODES = 8;
+
     static final double SOURCE_TAPER = 36.0;
     static final double SOURCE_TIP_POWER = 1.6;
 
     static final double DENSITY_WET = 3.6;
     static final double DENSITY_DRY = 30.0;
 
-    static final double MAIN_FEED_SHARE = 0.5;
+    static final double MAIN_FEED_SHARE = 0.8;
     static final double MAIN_FEED_CONVERGENCE = 2.5;
     static final double MAIN_FEED_FROM = 3.0;
     static final double MAIN_FEED_FULL = 7.0;
@@ -333,6 +438,8 @@ public final class BasinTile {
 
     static final int MOUTH_WALK_BLOCKS = 24;
     static final int MOUTH_OVERSHOOT_BLOCKS = 8;
+
+    static final int MOUTH_PUDDLE_BLOCKS = 4;
 
     static final int MOUTH_AIM_CELLS = 6;
 
@@ -444,14 +551,14 @@ public final class BasinTile {
 
     public static int channelThreshold(Config.DensityLevel level) {
         switch (level) {
-            case VERY_LOW: return 320;
-            case LOW: return 160;
-            case MEDIUM: return 80;
-            case HIGH: return 40;
-            case ULTRA: return 24;
-            case EXTREME: return 14;
-            case INSANE: return 8;
-            default: return 40;
+            case VERY_LOW: return 480;
+            case LOW: return 240;
+            case MEDIUM: return 120;
+            case HIGH: return 60;
+            case ULTRA: return 36;
+            case EXTREME: return 20;
+            case INSANE: return 10;
+            default: return 60;
         }
     }
 
@@ -514,6 +621,8 @@ public final class BasinTile {
     static final int PASS_CLIMB_CELLS = 10;
 
     private static final int[] LAB_LOG_CYCLES = labRect(System.getProperty("dynamicwaters.labLogCycles"));
+
+    private static final int[] LAB_EMIT_AT = labRect(System.getProperty("dynamicwaters.labEmitAt"));
 
     private static int[] labRect(String rect) {
         if (rect == null) return null;
@@ -647,6 +756,9 @@ public final class BasinTile {
 
         final Config.WaterfallLevel waterfalls = Config.waterfalls();
 
+        final Config.TallFalls tallFallOften = Config.tallFalls();
+        final int tallFallMax = Config.tallFallMax();
+
         final Config.DensityLevel lakeDensity = Config.LAKE_DENSITY.get();
 
         private int underCount;
@@ -666,6 +778,8 @@ public final class BasinTile {
         final int[] flowLen = new int[N];
         final boolean[] sink = new boolean[N];
         final boolean[] mainRiver = new boolean[N];
+
+        final int[] mainRaise = new int[N];
 
         final boolean[] nearRiver = new boolean[N];
 
@@ -781,15 +895,18 @@ public final class BasinTile {
             endClimbs();
 
             if (seamsImported && !deadEndLakeIds.isEmpty()) accumulateCore();
+            cutFlowLoops();
             thinSystems();
             widenAsTold();
             carryWidths();
             seamTapers();
+            keepToMainRivers();
 
             if (lakesEnabled) packageLakes();
             lakeFloors();
             goUnderground();
             traceChannels();
+            separateCourses();
             lowerAlongside();
             raiseIntoJunctions();
             WatershedStats.tileExtractNanos.add(System.nanoTime() - t);
@@ -797,6 +914,30 @@ public final class BasinTile {
         }
 
         int passLevel;
+
+        private void cutFlowLoops() {
+            final byte[] state = new byte[N];
+            final int[] walk = new int[N];
+            int cut = 0;
+            for (int c = 0; c < N; c++) {
+                if (state[c] != 0) continue;
+                int n = 0, p = c;
+                while (true) {
+                    state[p] = 1;
+                    walk[n++] = p;
+                    final int d = downstream(p);
+                    if (d < 0 || state[d] == 2) break;
+                    if (state[d] == 1) {
+                        dir[p] = -1;
+                        cut++;
+                        break;
+                    }
+                    p = d;
+                }
+                for (int k = 0; k < n; k++) state[walk[k]] = 2;
+            }
+            if (cut > 0) WatershedStats.flowLoopsCut.add(cut);
+        }
 
         static final double SYSTEM_JITTER = 0.4;
 
@@ -837,6 +978,12 @@ public final class BasinTile {
             for (int c = 0; c < N; c++) {
                 final int r = chan[c] && inCore(c) ? root[c] : -1;
                 if (r >= 0 && (inflow[c] || upLake[c] || takenOver[c] || h[c] < seaLevel - SYSTEM_LOW_GROUND)) root[r] = -1;
+            }
+
+            for (int u = 0; u < N; u++) {
+                if (!chan[u] || inCore(u)) continue;
+                final int d = downstream(u);
+                if (d >= 0 && chan[d] && inCore(d) && root[d] >= 0) root[root[d]] = -1;
             }
             for (int c = 0; c < N; c++) {
                 final int r = chan[c] && inCore(c) ? root[c] : -1;
@@ -1000,7 +1147,15 @@ public final class BasinTile {
 
             for (int k = 0; k < orderCount; k++) {
                 final int foot = order[k];
-                if (!chan[foot] || taken[foot] || !mayGoUnder(foot) || !clearBelow(foot)) continue;
+                if (!chan[foot] || taken[foot]) continue;
+                if (!mayGoUnder(foot)) {
+                    WatershedStats.underNotHere.increment();
+                    continue;
+                }
+                if (!clearBelow(foot)) {
+                    WatershedStats.underNotClear.increment();
+                    continue;
+                }
                 goUnder(foot, longest, deepest, chance, taken, cells, levels);
             }
         }
@@ -1033,13 +1188,20 @@ public final class BasinTile {
             }
 
             int bestRun = 0;
+            final int least = Config.MOUNTAIN_TUNNEL_FREQUENCY.get().cells;
             for (int run = Math.min(longest, reach); run > 0 && bestRun == 0; run--) {
-                if (underLevels(foot, run, deepest, reach, cells, levels) >= UNDER_MIN_CELLS) bestRun = run;
+                if (underLevels(foot, run, deepest, reach, cells, levels) >= least) bestRun = run;
             }
-            if (bestRun == 0) return;
+            if (bestRun == 0) {
+                WatershedStats.underNoRoom.increment();
+                return;
+            }
             final long hash = it.unimi.dsi.fastutil.HashCommon.mix(seed ^ 0x7E57ADA5L
                     ^ ((long) (cx0 + (foot & W_MASK)) * 341873128712L) ^ ((long) (cz0 + (foot >> W_SHIFT)) * 132897987541L));
-            if ((hash >>> 11) * 0x1.0p-53 >= chance) return;
+            if ((hash >>> 11) * 0x1.0p-53 >= chance) {
+                WatershedStats.underByChance.increment();
+                return;
+            }
 
             underLevels(foot, bestRun, deepest, reach, cells, levels);
             int count = underCount;
@@ -1072,7 +1234,8 @@ public final class BasinTile {
 
             taken[foot] = true;
             int up = head, down = foot;
-            for (int k = 0; k < UNDER_GAP; k++) {
+            final int gap = Config.MOUNTAIN_TUNNEL_FREQUENCY.get().gap;
+            for (int k = 0; k < gap; k++) {
                 if (up >= 0) {
                     taken[up] = true;
                     up = mainUp(up);
@@ -1098,7 +1261,7 @@ public final class BasinTile {
 
                 if (water - CHANNEL_INCISION < lakeFloorAt[u]) return -1;
                 levels[k] = water;
-                if (h[u] - (water - CHANNEL_INCISION) >= UNDER_COVER) covered++;
+                if (h[u] - (water - CHANNEL_INCISION) >= Config.MOUNTAIN_TUNNEL_FREQUENCY.get().cover) covered++;
                 if (breached[u] - water >= deepest || k + 1 >= run) running = false;
             }
             return -1;
@@ -1155,6 +1318,7 @@ public final class BasinTile {
             fuse();
             fuseWide();
             joinAlongside();
+            joinRaised();
             WatershedStats.tileFloodNanos.add(System.nanoTime() - t);
             if (!neighbour) LoadingProgressTracker.setProgress(progressKey, 70, "Carving mountain streams...");
 
@@ -1348,12 +1512,15 @@ public final class BasinTile {
                 }
             }
 
+            boolean[] underShared = null;
             for (int c = 0; c < N && endCount < ends.length; c++) {
                 if (!chan[c] || !inCore(c)) continue;
                 final int d = downstream(c);
                 final int lake = d < 0 || !inCore(d) ? -1 : lakeId[d] >= 0 ? lakeId[d] : lakeShore[d];
                 if (lake < 0 || !sharedLake(lake) || !heldUnder(c, lakeWaterY.get(lake))) continue;
                 ends[endCount++] = ((long) (Integer.MAX_VALUE - wet[c]) << CELL_KEY_BITS) | c;
+                if (underShared == null) underShared = new boolean[N];
+                underShared[c] = true;
                 WatershedStats.sharedLakeUndercuts.increment();
             }
             Arrays.sort(ends, 0, endCount);
@@ -1369,7 +1536,7 @@ public final class BasinTile {
                     continue;
                 }
                 (count >= 0 ? WatershedStats.deadEndLakes : WatershedStats.deadEndsLeft).increment();
-                if (count < 0) thinOut(c);
+                if (count < 0 && !(underShared != null && underShared[c] && endUnderRim(c))) thinOut(c);
                 if (count < 0 && LAB_LOG_CYCLES != null) labLog(String.format("tile %d,%d no room for a dead-end lake: river at cell (%d,%d) w %.1f%s%n",
                         tile.tileX, tile.tileZ, cx0 + (c & W_MASK), cz0 + (c >> W_SHIFT), cellWidth(c), dropped[c] ? " (dropped cycle)" : ""),
                         cx0 + (c & W_MASK), cz0 + (c >> W_SHIFT));
@@ -2652,7 +2819,7 @@ public final class BasinTile {
                 for (int li = 0; li < sw; li++) {
                     final int l = lj * sw + li, c = ((j0 + lj) << W_SHIFT) | (i0 + li);
                     if (li == 0 || lj == 0 || li == sw - 1 || lj == sh - 1 || sink[c]) {
-                        fill[l] = mainRiver[c] ? Math.min(h[c], seaLevel - 1) : h[c];
+                        fill[l] = mainRiver[c] ? Math.min(h[c], seaLevel - 1 + mainRaise[c]) : h[c];
                         seen[l] = true;
                         push(heapKeyFor(fill[l], l));
                     }
@@ -2905,6 +3072,84 @@ public final class BasinTile {
             }
         }
 
+        void keepToMainRivers() {
+            final float[] down = new float[N], limit = new float[N];
+            final boolean[] seen = new boolean[N];
+            final int[] path = new int[N];
+
+            float[] fromSeam = null;
+            boolean any = false;
+            for (int c = 0; c < N; c++) {
+                if (!chan[c] || !inCore(c) || seen[c]) continue;
+                int n = 0, p = c;
+                float at = 0.0f, lim = 0.0f;
+                while (true) {
+                    if (seen[p]) {
+                        at = down[p];
+                        lim = limit[p];
+                        break;
+                    }
+                    seen[p] = true;
+                    path[n++] = p;
+                    final int d = downstream(p);
+                    if (d < 0 || !inCore(d) || mainRiver[d] || !chan[d]) {
+                        if (d >= 0 && mainRiver[d]) {
+                            final MainRiverPoint main = nearestMainRiver((cx0 + (d & W_MASK)) << CS, (cz0 + (d >> W_SHIFT)) << CS);
+                            if (main != null) lim = (float) (MAIN_JOIN_WIDTH * HydrologyManager.normalRiverWaterRadius(main.width()));
+                        }
+                        n--;
+                        down[p] = 0.0f;
+                        limit[p] = lim;
+                        break;
+                    }
+                    p = d;
+                }
+                any |= lim > 0.0f;
+                for (int k = n - 1, below = p; k >= 0; below = path[k], k--) {
+                    at += (float) (cellsApart(path[k], below) * CELL);
+                    down[path[k]] = at;
+                    limit[path[k]] = lim;
+                }
+            }
+            if (!any) return;
+            for (int c = 0; c < N; c++) {
+                if (!chan[c] || !inCore(c) || !inflow[c] || limit[c] <= 0.0f) continue;
+                if (fromSeam == null) {
+                    fromSeam = new float[N];
+                    Arrays.fill(fromSeam, Float.MAX_VALUE);
+                }
+                float s = 0.0f;
+                for (int p = c, steps = 0; p >= 0 && inCore(p) && chan[p] && s < fromSeam[p] && steps < N; steps++) {
+                    fromSeam[p] = s;
+                    final int d = downstream(p);
+                    if (d < 0) break;
+                    s += (float) (cellsApart(p, d) * CELL);
+                    p = d;
+                }
+            }
+            for (int c = 0; c < N; c++) {
+                if (limit[c] <= 0.0f || !chan[c] || !inCore(c)) continue;
+                final double most = limit[c] * (1.0 + down[c] / MAIN_KEEP_TAPER);
+                if (cellWidth(c) <= most) continue;
+                if (seamTarget == null) {
+                    seamTarget = new float[N];
+                    seamBlend = new float[N];
+                }
+                if (seamTarget[c] > 0.0f) continue;
+                final double s = fromSeam == null ? Double.MAX_VALUE : fromSeam[c];
+                seamTarget[c] = (float) most;
+
+                seamBlend[c] = s == Double.MAX_VALUE ? 0.0f
+                        : (float) (1.0 - smoothstep(Math.min(1.0, s / Math.min(MAIN_KEEP_EASE, Math.max(1.0, s + down[c])))));
+
+                final int d = downstream(c);
+                if (d >= 0 && mainRiver[d]) {
+                    seamTarget[d] = limit[c];
+                    seamBlend[d] = 0.0f;
+                }
+            }
+        }
+
         private SeamExit toldExit(int f) {
             if (!inCore(f) || !chan[f] || dropped[f] || lakeId[f] >= 0 || lakeShore[f] >= 0 || thin != null && thin[f] < 1.0f) return null;
             final int d = downstream(f);
@@ -3075,6 +3320,46 @@ public final class BasinTile {
             }
         }
 
+        private void floodedSea(int[] under, int n) {
+            final boolean[] low = new boolean[N];
+            int lows = 0;
+            for (int k = 0; k < n; k++) {
+                final int c = under[k];
+                if (h[c] <= seaLevel - FLOODED_DEPTH) {
+                    low[c] = true;
+                    lows++;
+                }
+            }
+            if (lows < FLOODED_CELLS) return;
+            final boolean[] seen = new boolean[N];
+            final int[] queue = new int[N];
+            for (int k = 0; k < n; k++) {
+                final int s = under[k];
+                if (!low[s] || seen[s]) continue;
+                int head = 0, tail = 0, deep = 0;
+                queue[tail++] = s;
+                seen[s] = true;
+                while (head < tail) {
+                    final int c = queue[head++];
+                    if (h[c] <= seaLevel - FLOODED_DEEP) deep++;
+                    final int ci = c & W_MASK, cj = c >> W_SHIFT;
+                    for (int dj = -1; dj <= 1; dj++) {
+                        for (int di = -1; di <= 1; di++) {
+                            final int ni = ci + di, nj = cj + dj;
+                            if (ni < 0 || nj < 0 || ni >= W || nj >= W) continue;
+                            final int nc = (nj << W_SHIFT) | ni;
+                            if (!low[nc] || seen[nc]) continue;
+                            seen[nc] = true;
+                            queue[tail++] = nc;
+                        }
+                    }
+                }
+                if (tail < FLOODED_CELLS || deep < FLOODED_DEEP_CELLS) continue;
+                for (int q = 0; q < tail; q++) sink[queue[q]] = true;
+                WatershedStats.floodedSeaCells.add(tail);
+            }
+        }
+
         void stampSinks() {
             final int[] under = new int[N];
             int n = 0;
@@ -3102,6 +3387,7 @@ public final class BasinTile {
                 final int x = (cx0 + (c & W_MASK)) << CS, z = (cz0 + (c >> W_SHIFT)) << CS;
                 if (HydrologyManager.isMouthBiomeAt(generator, x, z, randomState)) sink[c] = true;
             });
+            floodedSea(under, n);
             if (!Config.dynamicNormalRivers()) return;
 
             final double canyonHeight = Config.NORMAL_RIVER_CANYON_HEIGHT.get();
@@ -3127,7 +3413,8 @@ public final class BasinTile {
             final boolean cutValleys = corridor && LowlandCut.anyValley();
             final double[] shares = new double[2];
             final double reachOut = corridor ? HydrologyManager.lowlandCorridorReach() : 0.0;
-            final double[] onRiver = new double[2];
+            final double[] onRiver = new double[3];
+            final double[] onHigh = new double[3];
 
             ground0 = corridor ? h.clone() : null;
             final int segCell = com.AdamNew.dynamicwaters.river.RiverPartition.CELL_SIZE;
@@ -3169,18 +3456,32 @@ public final class BasinTile {
                             double bestFullOut = 0.0, bestFullR = 0.0;
                             boolean bestDelta = false;
                             RiverGraphEdge bestEdge = null;
+                            int bestRaise = 0;
+                            double bestStepGorge = 0.0;
                             double valleyLowest = Double.MAX_VALUE;
-                            for (int e = 0; e < ne; e++) {
-                                if (x < bb[e * 4] || x > bb[e * 4 + 1] || z < bb[e * 4 + 2] || z > bb[e * 4 + 3]) continue;
-                                final RiverGraphEdge edge = edges.get(e);
-                                final double dSq = corridor ? edge.fractal().nearestPoint(x, z, onRiver)
+                            HydrologyManager.HighWaters high = null;
+                            boolean highAsked = false;
+                            for (int e = 0, nextRun = 0; e < ne; ) {
+                                final int ei = e;
+                                final RiverGraphEdge edge = edges.get(ei);
+                                final boolean levelled = edge.levelled();
+                                final int run = levelled ? nextRun : -1;
+                                nextRun = levelled && nextRun + 1 < edge.runs() ? nextRun + 1 : 0;
+                                if (nextRun == 0) e++;
+                                if (x < bb[ei * 4] || x > bb[ei * 4 + 1] || z < bb[ei * 4 + 2] || z > bb[ei * 4 + 3]) continue;
+                                final double dSq = levelled ? edge.nearestInRun(run, x, z, Math.nextUp(radSq[ei]), onRiver)
+                                        : corridor ? edge.fractal().nearestPoint(x, z, onRiver)
                                         : edge.fractal().intersectDistance(x, z);
-                                if (dSq > radSq[e]) continue;
+                                if (dSq > radSq[ei]) continue;
+
+                                final int raise = levelled ? edge.runRaise(run) : 0;
+                                final double stepGorge = levelled
+                                        ? HydrologyManager.stepGorgeAt(edge, raise, x, z, Math.sqrt(dSq)) : 0.0;
 
                                 boolean tunnelled = false;
                                 if (cutTunnels && !edge.delta()) {
                                     HydrologyManager.cutSharesAt(edge, x, z, onRiver[0], onRiver[1],
-                                            groundAt(ground0, onRiver[0], onRiver[1]), generator, randomState, shares);
+                                            groundAt(ground0, onRiver[0], onRiver[1]) - raise, generator, randomState, shares);
                                     if (shares[1] >= 0.5) {
                                         if (!Config.MOUNTAIN_RIVER_TUNNELS.get()) continue;
                                         tunnelled = true;
@@ -3192,22 +3493,28 @@ public final class BasinTile {
                                 if (dSq <= rc * rc) {
                                     mainRiver[c] = true;
                                     sink[c] = true;
-                                    if (corridor && !tunnelled) h[c] = Math.min(h[c], seaLevel);
+                                    mainRaise[c] = raise;
+                                    if (corridor && !tunnelled) h[c] = Math.min(h[c], seaLevel + raise);
                                     break;
                                 }
 
-                                if (sink[c] && !mainRiver[c] && HydrologyManager.inHeadTaper(edge, x, z)) {
+                                if (sink[c] && !mainRiver[c] && HydrologyManager.inHeadTaper(edge, x, z)
+                                        && (edge.headEdge() == null || edge.headEdge().headRaise() == raise)) {
                                     final double whole = HydrologyManager.waterRadiusAt(edge, x, z) + 2.0;
                                     if (dSq <= whole * whole) {
                                         mainRiver[c] = true;
+                                        mainRaise[c] = raise;
                                         break;
                                     }
                                 }
                                 if (corridor && !tunnelled) {
-                                    final double out = Math.sqrt(dSq) - waterR;
-
                                     final double fullR = HydrologyManager.waterRadiusAt(edge, x, z);
-                                    final double fullOut = Math.sqrt(dSq) - fullR;
+
+                                    final double d = levelled
+                                            ? HydrologyManager.stepFaceDistance(edge, raise, x, z, Math.sqrt(dSq), fullR)
+                                            : Math.sqrt(dSq);
+                                    final double out = d - waterR;
+                                    final double fullOut = d - fullR;
                                     if (out < bestOut) {
                                         bestOut = out;
                                         bestR = waterR;
@@ -3217,15 +3524,30 @@ public final class BasinTile {
                                         bestZ = onRiver[1];
                                         bestDelta = edge.delta();
                                         bestEdge = edge;
+                                        bestRaise = raise;
+                                        bestStepGorge = stepGorge;
                                     }
 
                                     if (cutValleys && !edge.delta() && out > 0.0 && out < reachOut) {
                                         final double rg = groundAt(ground0, onRiver[0], onRiver[1]);
-                                        HydrologyManager.cutSharesAt(edge, x, z, onRiver[0], onRiver[1], rg, generator,
+                                        HydrologyManager.cutSharesAt(edge, x, z, onRiver[0], onRiver[1], rg - raise, generator,
                                                 randomState, shares);
-                                        if (shares[0] > 0.0) {
-                                            valleyLowest = Math.min(valleyLowest, HydrologyManager.lowlandRouteGround(x, z,
-                                                    ground0[c], out, waterR, fullOut, fullR, rg, shares[0], shares[1], seaLevel, false));
+                                        if (shares[0] * (1.0 - stepGorge) > 0.0) {
+                                            double cut = HydrologyManager.lowlandRouteGround(x, z,
+                                                    ground0[c], out, waterR, fullOut, fullR, rg, shares[0], shares[1], seaLevel, false,
+                                                    raise, stepGorge);
+
+                                            if (RiverGraphEdge.anyRaised()) {
+                                                if (!highAsked) {
+                                                    high = HydrologyManager.HighWaters.near(edges, x, z, seaLevel, onHigh);
+                                                    highAsked = true;
+                                                }
+                                                if (high != null) {
+                                                    final int held = high.holdOverFall(edge, seaLevel - 1 + raise, out);
+                                                    if (held > cut) cut = Math.min(ground0[c], held);
+                                                }
+                                            }
+                                            valleyLowest = Math.min(valleyLowest, cut);
                                         }
                                     }
                                 }
@@ -3236,20 +3558,36 @@ public final class BasinTile {
 
                                 double valley = 0.0, tunnel = 0.0;
                                 if (!bestDelta && bestEdge != null) {
-                                    HydrologyManager.cutSharesAt(bestEdge, x, z, bestX, bestZ, riverGround, generator,
+                                    HydrologyManager.cutSharesAt(bestEdge, x, z, bestX, bestZ, riverGround - bestRaise, generator,
                                             randomState, shares);
                                     valley = shares[0];
                                     tunnel = shares[1];
                                 }
                                 final double ground = HydrologyManager.lowlandRouteGround(x, z, h[c], bestOut, bestR,
-                                        bestFullOut, bestFullR, riverGround, valley, tunnel, seaLevel, bestDelta);
+                                        bestFullOut, bestFullR, riverGround, valley, tunnel, seaLevel, bestDelta, bestRaise,
+                                        bestStepGorge);
                                 double routed = ground;
-                                if (1.0 - valley - tunnel >= 0.5 && HydrologyManager.gorgeShare(riverGround) >= 0.5) {
+                                if (1.0 - valley * (1.0 - bestStepGorge) - tunnel >= 0.5
+                                        && Math.max(HydrologyManager.gorgeShare(riverGround - bestRaise), bestStepGorge) >= 0.5) {
                                     cut[c] = HydrologyManager.lowlandRouteGround(x, z, h[c], bestOut - RIM_CUT_REACH, bestR,
                                             bestFullOut - RIM_CUT_REACH, bestFullR, riverGround, 0.0, 0.0, seaLevel,
-                                            bestDelta) < h[c] - RIM_CUT_DEPTH;
+                                            bestDelta, bestRaise, bestStepGorge) < h[c] - RIM_CUT_DEPTH;
 
-                                    if (cut[c]) routed = Math.min(routed, seaLevel + FALL_FLOOR_SLOPE * bestOut);
+                                    if (cut[c]) routed = Math.min(routed, seaLevel + bestRaise + FALL_FLOOR_SLOPE * bestOut);
+                                }
+
+                                if (bestEdge != null && RiverGraphEdge.anyRaised()) {
+                                    if (!highAsked) {
+                                        high = HydrologyManager.HighWaters.near(edges, x, z, seaLevel, onHigh);
+                                        highAsked = true;
+                                    }
+                                    if (high != null) {
+                                        final int held = high.holdOverFall(bestEdge, seaLevel - 1 + bestRaise, bestOut);
+                                        if (held > routed) {
+                                            routed = Math.min(h[c], held);
+                                            if (routed >= h[c]) cut[c] = false;
+                                        }
+                                    }
                                 }
                                 if (routed < h[c]) h[c] = (float) routed;
                             }
@@ -3351,7 +3689,7 @@ public final class BasinTile {
 
                 final boolean closedWater = lakeId[c] >= 0 && closedLake(lakeId[c]);
                 if (border || sink[c] || closedWater) {
-                    filled[c] = closedWater ? lakeWaterY.get(lakeId[c]) : mainRiver[c] ? Math.min(h[c], seaLevel - 1) : h[c];
+                    filled[c] = closedWater ? lakeWaterY.get(lakeId[c]) : mainRiver[c] ? Math.min(h[c], seaLevel - 1 + mainRaise[c]) : h[c];
                     pushed[c] = true;
                     push(heapKey(c));
                 }
@@ -3470,6 +3808,7 @@ public final class BasinTile {
             fuse();
             fuseWide();
             joinAlongside();
+            joinRaised();
         }
 
         void feedField() {
@@ -3840,6 +4179,64 @@ public final class BasinTile {
             if (changed) accumulate();
         }
 
+        void joinRaised() {
+            if (!RiverGraphEdge.anyRaised()) return;
+            boolean changed = false;
+            for (int c = 0; c < N; c++) {
+                if (sink[c] || standing(c)) continue;
+                final int d = downstream(c);
+                if (d < 0 || sink[d] && !mainRiver[d]) continue;
+                final int i = c & W_MASK, j = c >> W_SHIFT;
+
+                int best = -1, bestLevel = sink[d] ? seaLevel - 1 + mainRaise[d] : Integer.MIN_VALUE;
+                for (int a = 0; a < 8; a++) {
+                    final int ni = i + DX[a], nj = j + DZ[a];
+                    if (ni < 0 || nj < 0 || ni >= W || nj >= W) continue;
+                    final int nb = (nj << W_SHIFT) | ni;
+                    if (!sink[nb] || !mainRiver[nb] || mainRaise[nb] <= 0 || overCorner(c, nb)) continue;
+                    final int level = seaLevel - 1 + mainRaise[nb];
+                    if (level > filled[c] || level <= bestLevel) continue;
+                    best = a;
+                    bestLevel = level;
+                }
+                if (best < 0) continue;
+                dir[c] = (byte) best;
+                changed = true;
+            }
+            for (int c = 0; c < N; c++) {
+                if (sink[c] || standing(c)) continue;
+                final int d = downstream(c);
+                if (d < 0 || sink[d]) continue;
+                final int i = c & W_MASK, j = c >> W_SHIFT;
+                int best = -1, bestLevel = drainLevel(d, JOIN_RAISED_AHEAD);
+                for (int a = 0; a < 8; a++) {
+                    final int ni = i + DX[a], nj = j + DZ[a];
+                    if (ni < 0 || nj < 0 || ni >= W || nj >= W) continue;
+                    final int nb = (nj << W_SHIFT) | ni;
+                    if (sink[nb] || standing(nb) || overCorner(c, nb)) continue;
+                    final int s = downstream(nb);
+                    if (s < 0 || !sink[s] || !mainRiver[s] || mainRaise[s] <= 0) continue;
+                    final int level = seaLevel - 1 + mainRaise[s];
+                    if (level > filled[c] || level > filled[nb] || level <= bestLevel) continue;
+                    best = a;
+                    bestLevel = level;
+                }
+                if (best < 0) continue;
+                dir[c] = (byte) best;
+                changed = true;
+            }
+            if (changed) accumulate();
+        }
+
+        private static final int JOIN_RAISED_AHEAD = 8;
+
+        private int drainLevel(int c, int cells) {
+            for (int s = 0, e = c; s <= cells && e >= 0; s++, e = downstream(e)) {
+                if (sink[e]) return mainRiver[e] ? seaLevel - 1 + mainRaise[e] : seaLevel - 1;
+            }
+            return Integer.MIN_VALUE;
+        }
+
         private boolean startsStreamOrFed(int c, byte[] ins) {
             return ins[c] > 0 || startsStream(c, 0, 0);
         }
@@ -3885,7 +4282,7 @@ public final class BasinTile {
                 breached[c] = lakeId[c] >= 0
                         ? lakeWaterY.get(lakeId[c])
 
-                        : sink[c] ? seaLevel - 1
+                        : sink[c] ? seaLevel - 1 + mainRaise[c]
 
                         : lakeShore[c] >= 0 && !closedLake(lakeShore[c]) ? lakeWaterY.get(lakeShore[c])
 
@@ -3906,6 +4303,45 @@ public final class BasinTile {
 
                 if (seamsImported && takenOver[c] && inCore(d)) continue;
                 if (breached[c] < breached[d]) breached[d] = breached[c];
+            }
+            raisedSinkFloor();
+        }
+
+        private static final double RAISED_BESIDE = CELL;
+
+        private void raisedSinkFloor() {
+            float[] drain = null;
+            for (int c = 0; c < N; c++) {
+                if (!sink[c] || mainRaise[c] <= 0) continue;
+                if (drain == null) {
+                    drain = new float[N];
+                    Arrays.fill(drain, Float.NEGATIVE_INFINITY);
+                }
+                drain[c] = seaLevel - 1 + mainRaise[c];
+            }
+            if (drain == null) return;
+
+            for (int k = 0; k < orderCount; k++) {
+                final int c = order[k];
+                if (sink[c] || lakeId[c] >= 0 || lakeShore[c] >= 0) continue;
+                final int d = downstream(c);
+                if (d < 0) continue;
+                float level = drain[d];
+                final int cx = c & W_MASK, cz = c >> W_SHIFT;
+                boolean beside = false;
+                for (int dir = 0; dir < 8 && !beside; dir++) {
+                    final int nx = cx + DX[dir], nz = cz + DZ[dir];
+                    if (nx < 0 || nz < 0 || nx >= W || nz >= W) continue;
+                    final int nb = nx + (nz << W_SHIFT);
+                    beside = sink[nb] && mainRiver[nb] && mainRaise[nb] > 0;
+                }
+                if (beside) {
+                    final int w = HydrologyManager.raisedWaterBeside(((cx0 + cx) << CS) + CELL * 0.5,
+                            ((cz0 + cz) << CS) + CELL * 0.5, RAISED_BESIDE);
+                    if (w != Integer.MIN_VALUE) level = Math.max(level, w + CHANNEL_INCISION);
+                }
+                drain[c] = level;
+                if (breached[c] < drain[c]) breached[c] = drain[c];
             }
         }
 
@@ -3971,7 +4407,10 @@ public final class BasinTile {
                     f = lakeLevelBeside(c, cellWidth(c), water);
                 }
                 final int d = downstream(c);
-                if ((sink[c] || d >= 0 && sink[d]) && water >= seaLevel - 1) f = Math.max(f, seaLevel - 1);
+                if (sink[c] || d >= 0 && sink[d]) {
+                    final int at = seaLevel - 1 + (sink[c] ? mainRaise[c] : mainRaise[d]);
+                    if (water >= at) f = Math.max(f, at);
+                }
                 lakeFloorAt[c] = f;
             }
 
@@ -4484,6 +4923,33 @@ public final class BasinTile {
             return run;
         }
 
+        static final int DRY_LAKE_BRIDGE_CELLS = 6;
+
+        private int dryLakeBridge(int[] buf, int len, int c, int n) {
+            final int lake = lakeId[n];
+
+            int s = n;
+            for (int steps = 0; s >= 0 && lakeId[s] == lake && steps < N; steps++) s = downstream(s);
+            if (s < 0 || lakeId[s] >= 0 || !chan[s] || !upLake[s]) return len;
+            final int[] lead = new int[LAKE_LEAD_CELLS];
+            final int leads = leadFromLake(lead, s);
+            final int first = leads > 0 ? lead[0] : s;
+            final int top = lakeWaterY.get(lake) + (deadEndLakeIds.contains(lake) ? DEAD_END_LAKE_DIG : WatershedLake.SHAVE);
+            int i = c & W_MASK, j = c >> W_SHIFT;
+            final int fi = first & W_MASK, fj = first >> W_SHIFT;
+            int at = len;
+            while (i != fi || j != fj) {
+                if (at - len >= DRY_LAKE_BRIDGE_CELLS) return len;
+                i += Integer.signum(fi - i);
+                j += Integer.signum(fj - j);
+                final int v = (j << W_SHIFT) | i;
+                if (sink[v] || lakeId[v] >= 0 && lakeId[v] != lake) return len;
+                if (CoarseHeightField.surfaceAt((cx0 + i) << CS, (cz0 + j) << CS, generator, randomState) - 1 <= top) return len;
+                buf[at++] = v;
+            }
+            return at;
+        }
+
         private int extendInto(int[] buf, int len, int from, int into, int lake) {
             int di = (into & W_MASK) - (from & W_MASK);
             int dj = (into >> W_SHIFT) - (from >> W_SHIFT);
@@ -4657,6 +5123,75 @@ public final class BasinTile {
             }
         }
 
+        private void easeTightBends(double[] nodes, int[] buf, int from, int m) {
+            final int n = nodes.length / 3;
+            if (n < 5) return;
+            final double[] half = new double[n];
+            for (int k = 0; k < n; k++) {
+                half[k] = cellWidth(buf[from + (int) Math.round(Mth.clamp(nodes[k * 3 + 2], 0.0, m - 1))]);
+            }
+            boolean eased = false;
+            for (int pass = 0; pass < BEND_PASSES; pass++) {
+                final double[] tight = new double[n];
+                boolean any = false;
+                for (int k = 1; k < n - 1; k++) {
+                    final int reach = Math.max(1, (int) Math.ceil(half[k] / NODE_SPACING));
+                    final double r = bendRadius(nodes, n, k, reach), want = BEND_LEAST * 2.0 * half[k];
+                    if (r < want) {
+                        tight[k] = Math.min(1.0, want / Math.max(1.0E-6, r) - 1.0);
+                        any = true;
+                    }
+                }
+                if (!any) break;
+
+                final double[] w = new double[n];
+                for (int k = 1; k < n - 1; k++) {
+                    final int reach = Math.max(1, (int) Math.ceil(half[k] / NODE_SPACING));
+                    double most = 0.0;
+                    for (int j = Math.max(0, k - reach); j <= Math.min(n - 1, k + reach); j++) most = Math.max(most, tight[j]);
+                    w[k] = most;
+                }
+                final double[] moved = new double[n * 2];
+                int count = 0;
+                for (int k = 1; k < n - 1; k++) {
+                    if (w[k] <= 0.0) continue;
+                    final double sigma = Math.max(1.0, BEND_SIGMA * 2.0 * half[k] / NODE_SPACING);
+                    final int reach = (int) Math.ceil(2.5 * sigma);
+                    double sx = 0.0, sz = 0.0, sw = 0.0;
+                    for (int j = k - reach; j <= k + reach; j++) {
+                        final double d = (j - k) / sigma, wt = Math.exp(-0.5 * d * d);
+                        double px, pz;
+                        if (j < 0) {
+                            final int r = Math.min(n - 1, -j);
+                            px = 2.0 * nodes[0] - nodes[r * 3];
+                            pz = 2.0 * nodes[1] - nodes[r * 3 + 1];
+                        } else if (j > n - 1) {
+                            final int r = Math.max(0, 2 * (n - 1) - j);
+                            px = 2.0 * nodes[(n - 1) * 3] - nodes[r * 3];
+                            pz = 2.0 * nodes[(n - 1) * 3 + 1] - nodes[r * 3 + 1];
+                        } else {
+                            px = nodes[j * 3];
+                            pz = nodes[j * 3 + 1];
+                        }
+                        sx += wt * px;
+                        sz += wt * pz;
+                        sw += wt;
+                    }
+                    moved[k * 2] = Mth.lerp(w[k], nodes[k * 3], sx / sw);
+                    moved[k * 2 + 1] = Mth.lerp(w[k], nodes[k * 3 + 1], sz / sw);
+                    count++;
+                }
+                for (int k = 1; k < n - 1; k++) {
+                    if (w[k] <= 0.0) continue;
+                    nodes[k * 3] = moved[k * 2];
+                    nodes[k * 3 + 1] = moved[k * 2 + 1];
+                }
+                WatershedStats.bendsEasedNodes.add(count);
+                eased = true;
+            }
+            if (eased) WatershedStats.bendsEasedPieces.increment();
+        }
+
         private double cellWidth(int c) {
             final double width = riverWidth((double) (wet[c] + (seamExtra != null ? seamExtra[c] : 0)) / RAIN_UNITS);
             return thin == null || thin[c] >= 1.0f ? width : Math.max(Math.min(width, 1.0), width * thin[c]);
@@ -4684,6 +5219,14 @@ public final class BasinTile {
                 thin[chain[k]] = (float) Math.min(thin[chain[k]], Mth.lerp(t * t * (3.0 - 2.0 * t), THIN_LEAST, 1.0));
             }
             WatershedStats.riversThinned.increment();
+            return true;
+        }
+
+        private boolean endUnderRim(int c) {
+            final int up = mainUp(c);
+            if (up < 0 || !chan[up] || !inCore(up) || joinedBesides(c, up)) return false;
+            chan[c] = false;
+            WatershedStats.riversUnderSharedRim.increment();
             return true;
         }
 
@@ -4717,6 +5260,16 @@ public final class BasinTile {
             if (x < 0) return false;
             final SeamExit e = ownSeams.exits().get(x);
             return e.channel() && windowCell(e.fromX(), e.fromZ()) == c && Math.round(e.level()) - Math.round(breached[c]) >= 2;
+        }
+
+        private double[] cellOn(int c, int steps, boolean down) {
+            int at = -1;
+            for (int k = 0; k < steps; k++) {
+                final int next = down ? downstream(c) : mainUp(c);
+                if (next < 0) break;
+                at = c = next;
+            }
+            return at < 0 ? null : new double[] {(cx0 + (at & W_MASK)) << CS, (cz0 + (at >> W_SHIFT)) << CS};
         }
 
         private int mainUp(int c) {
@@ -4776,6 +5329,33 @@ public final class BasinTile {
             return false;
         }
 
+        private void swayToward(double[] course, double[] sx, double[] sz, int nc, int m, int[] buf, int from,
+                double ex, double ez, double[] w, int end) {
+            for (int k = 0; k < nc; k++) {
+                final double mx = (ex - sx[k]) * w[k], mz = (ez - sz[k]) * w[k];
+                double f = 1.0;
+                final double len = Math.hypot(mx, mz);
+                if (k != end && len > 1.0) {
+                    final double u = Mth.clamp(course[k * 3 + 2], 0.0, m - 1);
+                    final int i0 = Math.min(m - 2, (int) u);
+                    final int a = buf[from + i0], b = buf[from + i0 + 1];
+                    final double level = Mth.lerp(u - i0, breached[a], breached[b]);
+                    final double width = Mth.lerp(u - i0, cellWidth(a), cellWidth(b));
+                    final double px = course[k * 3] + sx[k], pz = course[k * 3 + 1] + sz[k];
+                    for (double s = 2.0; ; s += 2.0) {
+                        final double q = Math.min(1.0, s / len);
+                        if (!roomFor(px + mx * q, pz + mz * q, level, width)) {
+                            f = (s - 2.0) / len;
+                            break;
+                        }
+                        if (q >= 1.0) break;
+                    }
+                }
+                sx[k] += mx * f;
+                sz[k] += mz * f;
+            }
+        }
+
         private double sway(double x, double z, int c0, int c1, double t, double tn, double ends) {
             swayNormal[0] = 0.0;
             swayNormal[1] = 0.0;
@@ -4793,11 +5373,13 @@ public final class BasinTile {
             swayNormal[1] = nz;
             final double r = Mth.lerp(tp, cellWidth(c0), cellWidth(c1));
             final double phase = Mth.lerp(tp, bendPhase[c0], bendPhase[c1]);
-            final double strength = 0.65 + 0.35 * Math.sin(phase / MEANDER_STRENGTH_SPAN + 1.3);
-            final double wave = 0.72 * Math.sin(phase) + 0.28 * Math.sin(phase / 0.47 + 0.9);
             final double lambda = MEANDER_WAVELENGTH * 2.0 * r;
-            double d = Math.min(MEANDER_MAX_SWING, MEANDER_AMPLITUDE * lambda * strength)
-                    * Mth.lerp(tp, bendFlat[c0], bendFlat[c1]) * keep * wave;
+
+            final double size = smoothstep(Mth.clamp((r - MEANDER_SIZE_SMALL) / (MEANDER_SIZE_FULL - MEANDER_SIZE_SMALL), 0.0, 1.0));
+            final double curve = lambda * kinoshita(meanderTurn(phase) * Mth.lerp(size, MEANDER_SIZE_LEAST, 1.0), phase);
+            double d = Math.signum(curve) * Math.min(MEANDER_MAX_SWING, Math.abs(curve))
+                    * Mth.lerp(tp, bendFlat[c0], bendFlat[c1]) * keep;
+            final double wanted = Math.abs(d);
 
             final double bend = Mth.lerp(tq, bendK[c0], bendK[c1]);
             if (d * bend > 0.0) d = Math.signum(d) * Math.min(Math.abs(d), MEANDER_BEND_SHARE / Math.abs(bend));
@@ -4808,8 +5390,23 @@ public final class BasinTile {
 
             final double edge = MEANDER_EDGE_SHARE * r;
             final double s = Math.signum(d);
-            final double room = valleyRoom(x, z, s * nx, s * nz, level, Math.abs(d) + edge, r, c0, c1) - edge;
-            return s * Math.max(0.0, Math.min(Math.min(Math.abs(d), room), seamRoom(x, z, s * nx, s * nz, r)));
+
+            final boolean under0 = underCells != null && underCells[c0], under1 = underCells != null && underCells[c1];
+            final double limit = Math.abs(d) + edge;
+            final double room0 = under0 ? underRoom(x, z, s * nx, s * nz, level, limit, r, c0, c1)
+                    : valleyRoom(x, z, s * nx, s * nz, level, limit, r, c0, c1);
+            final double room1 = under1 == under0 ? room0 : under1 ? underRoom(x, z, s * nx, s * nz, level, limit, r, c0, c1)
+                    : valleyRoom(x, z, s * nx, s * nz, level, limit, r, c0, c1);
+            final double room = Mth.lerp(t, room0, room1) - edge;
+            final double got = Math.max(0.0, Math.min(Math.min(Math.abs(d), room), seamRoom(x, z, s * nx, s * nz, r)));
+            WatershedStats.swayWanted.add(Math.round(wanted * 10.0));
+            WatershedStats.swayGot.add(Math.round(got * 10.0));
+            return s * got;
+        }
+
+        private double meanderTurn(double phase) {
+            final double n = 0.5 + 0.5 * valueNoise(phase / (Math.PI * 2.0 * MEANDER_TURN_WAVES), 0.5, 31);
+            return Mth.lerp(smoothstep(Mth.clamp(n, 0.0, 1.0)), MEANDER_TURN_LEAST, MEANDER_TURN_MOST);
         }
 
         private double lacksBeside(double x, double z, double ux, double uz, double width, double level, int c0, int c1) {
@@ -4843,6 +5440,93 @@ public final class BasinTile {
         private boolean roomFor(double x, double z, double level, double width) {
             final double g = groundAt(h, x, z);
             return g <= level + MEANDER_ROOM_PER_WIDTH * width + MEANDER_ROOM_RISE && g >= level - MEANDER_ROOM_DROP;
+        }
+
+        private void underJoints(double[] course, double[] sx, double[] sz, int nc, int m, int[] buf, int from) {
+            final boolean[] under = new boolean[nc];
+            boolean any = false;
+            for (int k = 0; k < nc; k++) {
+                final double u = Mth.clamp(course[k * 3 + 2], 0.0, m - 1);
+                final int i0 = Math.min(m - 2, (int) u);
+                under[k] = underCells[buf[from + i0]] && underCells[buf[from + i0 + 1]];
+                any |= under[k];
+            }
+            if (!any) return;
+            final double total = (nc - 1) * NODE_SPACING;
+            int k = 0;
+            while (k < nc) {
+                if (!under[k]) {
+                    k++;
+                    continue;
+                }
+                final int a = k;
+                while (k < nc && under[k]) k++;
+                final int b = k - 1;
+                final double sa = a * NODE_SPACING, sb = b * NODE_SPACING;
+
+                double s0 = sa, v0 = 0.0;
+                int knee = 0;
+                double s1 = s0, v1 = 0.0;
+                for (int i = a; i <= b; i++) {
+                    final double s = i * NODE_SPACING;
+                    while (s >= s1) {
+                        s0 = s1;
+                        v0 = v1;
+                        final int at = Math.min(b, (int) Math.round(s0 / NODE_SPACING));
+                        final long hsh = it.unimi.dsi.fastutil.HashCommon.mix(seed ^ 0x6A01E7L ^ knee++ * 0x9E3779B97F4A7C15L
+                                ^ (long) Math.floor(course[at * 3]) * 341873128712L ^ (long) Math.floor(course[at * 3 + 1]) * 132897987541L);
+                        s1 = s0 + UNDER_JOINT_LEAST + (UNDER_JOINT_MOST - UNDER_JOINT_LEAST) * ((hsh >>> 11) * 0x1.0p-53);
+                        v1 = 2.0 * (((hsh >>> 3) & 0xFFFF) / 65535.0) - 1.0;
+                    }
+                    final double v = Mth.lerp((s - s0) / (s1 - s0), v0, v1);
+                    final double ease = Math.min(Math.min(s - sa, sb - s), Math.min(s, total - s)) / UNDER_JOINT_EASE;
+                    final double weight = smoothstep(Mth.clamp(ease, 0.0, 1.0));
+                    if (weight <= 0.0) continue;
+                    final double u = Mth.clamp(course[i * 3 + 2], 0.0, m - 1);
+                    final int i0 = Math.min(m - 2, (int) u);
+                    final int c0 = buf[from + i0], c1 = buf[from + i0 + 1];
+                    final double width = Mth.lerp(u - i0, cellWidth(c0), cellWidth(c1));
+                    double off = v * weight * Math.min(UNDER_JOINT_SWING, UNDER_JOINT_PER_WIDTH * width + 1.0);
+                    if (Math.abs(off) < 0.05) continue;
+
+                    final int p = Math.max(0, i - 1), q = Math.min(nc - 1, i + 1);
+                    double tx = course[q * 3] - course[p * 3], tz = course[q * 3 + 1] - course[p * 3 + 1];
+                    final double tl = Math.hypot(tx, tz);
+                    if (tl < 1.0E-6) continue;
+                    final double nx = -tz / tl, nz = tx / tl, sgn = Math.signum(off);
+                    final double level = Mth.lerp(u - i0, breached[c0], breached[c1]);
+                    final double edge = MEANDER_EDGE_SHARE * width;
+                    final double room = underRoom(course[i * 3] + sx[i], course[i * 3 + 1] + sz[i], sgn * nx, sgn * nz, level,
+                            Math.abs(off) + edge, width, c0, c1) - edge;
+                    off = sgn * Math.max(0.0, Math.min(Math.abs(off), room));
+                    sx[i] += off * nx;
+                    sz[i] += off * nz;
+                }
+            }
+        }
+
+        private double underRoom(double x, double z, double ux, double uz, double level, double limit, double width,
+                int c0, int c1) {
+            final int bi = (int) Math.round(x / CELL) - cx0, bj = (int) Math.round(z / CELL) - cz0;
+            final int up = mainUp(c0), down = downstream(c1);
+            double room = 0.0;
+            for (double d = 2.0; ; d += 2.0) {
+                final double s = Math.min(d, limit);
+                final double px = x + ux * s, pz = z + uz * s;
+                final int ci = (int) Math.round(px / CELL) - cx0, cj = (int) Math.round(pz / CELL) - cz0;
+                if (ci < 0 || cj < 0 || ci >= W || cj >= W) return room;
+                final int c = (cj << W_SHIFT) | ci;
+                if (noSway(c) || besideMain(c)) return room;
+                if (chan[c] && c != c0 && c != c1 && c != up && c != down) {
+                    if (!meetsSoon(c, c1) || Math.abs(breached[c] - level) >= MEANDER_JOIN_LEVEL) {
+                        return Math.min(room, Math.max(0.0, s - cellWidth(c) - width - UNDER_RIVER_APART));
+                    }
+                    if (Math.max(Math.abs(ci - bi), Math.abs(cj - bj)) >= 2) return room;
+                }
+                if (groundAt(h, px, pz) < level + UNDER_COVER) return room;
+                room = s;
+                if (s >= limit) return room;
+            }
         }
 
         private double valleyRoom(double x, double z, double ux, double uz, double level, double limit, double width,
@@ -4973,6 +5657,18 @@ public final class BasinTile {
             return Math.toDegrees(Math.atan2((b >> W_SHIFT) - (a >> W_SHIFT), (b & W_MASK) - (a & W_MASK)));
         }
 
+        private int mainPastSeam(int[] buf, int len, int n, int most) {
+            int c = n, k = len;
+            for (int step = 0; step < most; step++) {
+                final int m = downstream(c);
+                if (m < 0 || lakeId[m] >= 0) return len;
+                buf[k++] = m;
+                if (sink[m]) return mainRiver[m] ? k : len;
+                c = m;
+            }
+            return len;
+        }
+
         void traceChannels() {
             prepareBends();
             for (int c = 0; c < N; c++) {
@@ -4997,6 +5693,8 @@ public final class BasinTile {
                 int c = s;
                 boolean endIsMouth = false;
                 boolean hitMain = false;
+
+                boolean endsOnRiver = false;
                 int inletLakeY = Integer.MIN_VALUE;
                 while (true) {
                     buf[len++] = c;
@@ -5015,6 +5713,13 @@ public final class BasinTile {
                         break;
                     }
                     if (lakeId[n] >= 0) {
+                        final int bridged = dryLakeBridge(buf, len, c, n);
+                        if (bridged > len) {
+                            len = bridged;
+                            WatershedStats.dryLakeBridges.increment();
+                            break;
+                        }
+
                         final int into = aimIntoLake(len >= 2 ? buf[len - 2] : -1, c, n);
                         buf[len++] = into;
                         endIsMouth = true;
@@ -5030,7 +5735,19 @@ public final class BasinTile {
                     }
                     if (startsReach(n)) {
                         buf[len++] = n;
+
+                        if (!isCoreRegion(regionIndex(n))) {
+                            final int on = mainPastSeam(buf, len, n, SEAM_MAIN_CELLS);
+                            if (on > len) {
+                                len = on;
+                                endIsMouth = true;
+                                hitMain = true;
+                                WatershedStats.endMainRiver.increment();
+                                break;
+                            }
+                        }
                         WatershedStats.endJunction.increment();
+                        endsOnRiver = true;
                         break;
                     }
                     c = n;
@@ -5059,7 +5776,8 @@ public final class BasinTile {
                             last && endIsMouth,
                             last && hitMain,
                             last ? inletLakeY : Integer.MIN_VALUE,
-                            mainAt, mainAt == null ? 0.0 : chainBlocks(buf, to, len - 1));
+                            mainAt, mainAt == null ? 0.0 : chainBlocks(buf, to, len - 1),
+                            from > 0 || !upLake[s] && upCount[s] >= 1, !last || endsOnRiver);
                     from = to;
                 }
             }
@@ -5153,10 +5871,15 @@ public final class BasinTile {
                         if (o != t) level = Math.min(level, o.segmentsY[o.validNodeCount - 1]);
                     }
                     if (level == Integer.MAX_VALUE || t.segmentsY[0] >= level || level - t.segmentsY[0] > JUNCTION_RAISE) continue;
+
+                    final int n = t.validNodeCount;
                     int k = 0;
-                    final int most = Math.min(t.validNodeCount, JUNCTION_RAISE_NODES);
-                    while (k < most && t.segmentsY[k] < level) k++;
-                    if (k >= most) continue;
+                    boolean held = true;
+                    while (k < n && t.segmentsY[k] < level) {
+                        if (t.segmentsTerrainY[k] <= level) held = false;
+                        k++;
+                    }
+                    if (k >= n || k >= (held ? JUNCTION_RAISE_LONG : JUNCTION_RAISE_NODES)) continue;
                     final int[] ys = t.segmentsY.clone();
                     for (int i = 0; i < k; i++) ys[i] = level;
                     raised.put(t, ys);
@@ -5172,6 +5895,445 @@ public final class BasinTile {
                             ys, p.segmentsTerrainY, p.segmentWidths));
                 }
             }
+        }
+
+        private void separateCourses() {
+            final List<WatershedPath> pieces = new ArrayList<>();
+            for (List<WatershedPath> list : tile.pathsByRegion.values()) {
+                for (WatershedPath p : list) {
+                    if (p.validNodeCount >= 2) pieces.add(p);
+                }
+            }
+            final int np = pieces.size();
+            if (np == 0) return;
+            final int[] first = new int[np + 1];
+            for (int k = 0; k < np; k++) first[k + 1] = first[k] + pieces.get(k).validNodeCount;
+            final int total = first[np];
+
+            final int[] vertexOf = new int[total];
+            final double[] vx = new double[total], vz = new double[total], vr = new double[total];
+
+            final int[] vy = new int[total], members = new int[total], through = new int[total];
+            final Map<Long, Integer> sharedAt = new HashMap<>();
+            int nv = 0;
+            for (int k = 0; k < np; k++) {
+                final WatershedPath p = pieces.get(k);
+                final int n = p.validNodeCount;
+                for (int i = 0; i < n; i++) {
+                    final boolean end = i == 0 || i == n - 1;
+                    final long key = end ? nodeKey(p, i) : 0L;
+                    int v = -1;
+                    if (end) {
+                        final Integer known = sharedAt.get(key);
+                        if (known != null) v = known;
+                    }
+                    if (v < 0) {
+                        v = nv++;
+                        vx[v] = p.segmentsX[i];
+                        vz[v] = p.segmentsZ[i];
+                        vr[v] = p.segmentWidths[i];
+                        vy[v] = p.segmentsY[i];
+                        if (end) sharedAt.put(key, v);
+                    } else {
+                        vr[v] = Math.max(vr[v], p.segmentWidths[i]);
+                        vy[v] = Math.min(vy[v], p.segmentsY[i]);
+                    }
+                    members[v]++;
+                    if (i > 0) through[v]++;
+                    vertexOf[first[k] + i] = v;
+                }
+            }
+
+            final int[] deg = new int[nv];
+            for (int k = 0; k < np; k++) {
+                for (int i = first[k]; i < first[k + 1] - 1; i++) {
+                    if (vertexOf[i] == vertexOf[i + 1]) continue;
+                    deg[vertexOf[i]]++;
+                    deg[vertexOf[i + 1]]++;
+                }
+            }
+            final int[] adjAt = new int[nv + 1];
+            for (int v = 0; v < nv; v++) adjAt[v + 1] = adjAt[v] + deg[v];
+            final int[] adj = new int[adjAt[nv]];
+            final int[] fill = Arrays.copyOf(adjAt, nv);
+            for (int k = 0; k < np; k++) {
+                for (int i = first[k]; i < first[k + 1] - 1; i++) {
+                    final int a = vertexOf[i], b = vertexOf[i + 1];
+                    if (a == b) continue;
+                    adj[fill[a]++] = b;
+                    adj[fill[b]++] = a;
+                }
+            }
+
+            final int[] linkAt = new int[nv + 1];
+            final int[] linkTo = new int[nv];
+            Arrays.fill(linkTo, -1);
+            {
+                final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<it.unimi.dsi.fastutil.ints.IntArrayList> cells =
+                        new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+                final int grid = 16;
+                for (int v = 0; v < nv; v++) {
+                    cells.computeIfAbsent(apartCell(Mth.floor(vx[v] / grid), Mth.floor(vz[v] / grid)),
+                            q -> new it.unimi.dsi.fastutil.ints.IntArrayList()).add(v);
+                }
+                final int span = (int) Math.ceil((2.0 * maxWidth() + APART_JOIN) / grid);
+                final it.unimi.dsi.fastutil.ints.IntOpenHashSet own = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+                final it.unimi.dsi.fastutil.ints.IntArrayList ring = new it.unimi.dsi.fastutil.ints.IntArrayList();
+                for (int m = 0; m < nv; m++) {
+                    if (through[m] > 0) continue;
+
+                    own.clear();
+                    ring.clear();
+                    own.add(m);
+                    ring.add(m);
+                    for (int hop = 0; hop < APART_JOIN_OWN; hop++) {
+                        final int size = ring.size();
+                        for (int q = 0; q < size; q++) {
+                            final int u = ring.getInt(q);
+                            for (int e = adjAt[u]; e < adjAt[u + 1]; e++) {
+                                if (own.add(adj[e])) ring.add(adj[e]);
+                            }
+                        }
+                        ring.removeElements(0, size);
+                    }
+                    int best = -1;
+                    double bestGap = 0.0;
+                    final int gx = Mth.floor(vx[m] / grid), gz = Mth.floor(vz[m] / grid);
+                    for (int dz = -span; dz <= span; dz++) {
+                        for (int dx = -span; dx <= span; dx++) {
+                            final it.unimi.dsi.fastutil.ints.IntArrayList cell = cells.get(apartCell(gx + dx, gz + dz));
+                            if (cell == null) continue;
+                            for (int q = 0; q < cell.size(); q++) {
+                                final int b = cell.getInt(q);
+                                if (own.contains(b)) continue;
+                                final double gap = Math.hypot(vx[m] - vx[b], vz[m] - vz[b]) - vr[b] - vr[m];
+                                if (gap < APART_JOIN && (best < 0 || gap < bestGap)) {
+                                    best = b;
+                                    bestGap = gap;
+                                }
+                            }
+                        }
+                    }
+                    if (best < 0) continue;
+                    linkTo[m] = best;
+                    linkAt[m + 1]++;
+                    linkAt[best + 1]++;
+                }
+            }
+            for (int v = 0; v < nv; v++) linkAt[v + 1] += linkAt[v];
+            final int[] link = new int[linkAt[nv]];
+            {
+                final int[] at = Arrays.copyOf(linkAt, nv);
+                for (int m = 0; m < nv; m++) {
+                    if (linkTo[m] < 0) continue;
+                    link[at[m]++] = linkTo[m];
+                    link[at[linkTo[m]]++] = m;
+                }
+            }
+
+            final double ex0 = (cx0 + HALO) << CS, ex1 = (cx0 + HALO + CORE) << CS;
+            final double ez0 = (cz0 + HALO) << CS, ez1 = (cz0 + HALO + CORE) << CS;
+            final double[] mov = new double[nv];
+
+            final boolean[] off = new boolean[nv], byMain = new boolean[nv];
+            for (int v = 0; v < nv; v++) {
+                final int c = windowCell(Mth.floor(vx[v] / CELL), Mth.floor(vz[v] / CELL));
+                if (c < 0 || sink[c] || lakeId[c] >= 0 || lakeShore[c] >= 0 || underCells != null && underCells[c]) {
+                    off[v] = true;
+                    continue;
+                }
+                byMain[v] = cut[c] || besideMain(c);
+                final double e = Math.min(Math.min(vx[v] - ex0, ex1 - vx[v]), Math.min(vz[v] - ez0, ez1 - vz[v]));
+                mov[v] = smoothstep((e - APART_EDGE) / (APART_EDGE_FULL - APART_EDGE));
+            }
+            for (int k = 0; k < np; k++) {
+                if (through[vertexOf[first[k]]] > 0) continue;
+                final int n = first[k + 1] - first[k];
+                for (int i = 0; i < Math.min(n, APART_MOUTH_NODES); i++) {
+                    final int v = vertexOf[first[k] + i];
+                    mov[v] = Math.min(mov[v], (double) i / APART_MOUTH_NODES);
+                    if (i < 2) off[v] = true;
+                }
+            }
+
+            final boolean[] moved = new boolean[nv];
+            final double[] px = new double[nv], pz = new double[nv], pm = new double[nv];
+            final double[] sx = new double[nv], sz = new double[nv], sm = new double[nv];
+            final double[] dist = new double[nv];
+            Arrays.fill(dist, Double.POSITIVE_INFINITY);
+            final int[] seen = new int[nv], queue = new int[nv], hops = new int[nv];
+            int stamp = 0;
+            final it.unimi.dsi.fastutil.ints.IntArrayList touched = new it.unimi.dsi.fastutil.ints.IntArrayList();
+            final it.unimi.dsi.fastutil.ints.IntArrayList near = new it.unimi.dsi.fastutil.ints.IntArrayList();
+            final it.unimi.dsi.fastutil.longs.LongHeapPriorityQueue heap = new it.unimi.dsi.fastutil.longs.LongHeapPriorityQueue();
+            final int grid = 16;
+            final int span = (int) Math.ceil((2.0 * maxWidth() + APART_BANK + MEANDER_GAP_MAX) / grid);
+            int movedCount = 0;
+            for (int round = 0; ; round++) {
+                final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<it.unimi.dsi.fastutil.ints.IntArrayList> cells =
+                        new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+                for (int v = 0; v < nv; v++) {
+                    if (off[v] || byMain[v] || vr[v] <= 0.5) continue;
+                    cells.computeIfAbsent(apartCell(Mth.floor(vx[v] / grid), Mth.floor(vz[v] / grid)),
+                            q -> new it.unimi.dsi.fastutil.ints.IntArrayList()).add(v);
+                }
+                Arrays.fill(pm, 0.0);
+                int clashes = 0;
+                for (int a = 0; a < nv; a++) {
+                    if (off[a] || byMain[a] || vr[a] <= 0.5) continue;
+                    near.clear();
+                    double far = 0.0;
+                    final int gx = Mth.floor(vx[a] / grid), gz = Mth.floor(vz[a] / grid);
+                    for (int dz = -span; dz <= span; dz++) {
+                        for (int dx = -span; dx <= span; dx++) {
+                            final it.unimi.dsi.fastutil.ints.IntArrayList cell = cells.get(apartCell(gx + dx, gz + dz));
+                            if (cell == null) continue;
+                            for (int q = 0; q < cell.size(); q++) {
+                                final int b = cell.getInt(q);
+                                if (b <= a) continue;
+                                final double d = Math.hypot(vx[a] - vx[b], vz[a] - vz[b]);
+                                if (d >= apartNeed(vr, vy, a, b)) continue;
+                                near.add(b);
+                                far = Math.max(far, apartWay(d, vr[a] + vr[b]));
+                            }
+                        }
+                    }
+                    if (near.isEmpty()) continue;
+                    walkAlong(a, far, vx, vz, adjAt, adj, linkAt, link, dist, touched, heap);
+                    for (int q = 0; q < near.size(); q++) {
+                        final int b = near.getInt(q);
+                        final double d = Math.hypot(vx[a] - vx[b], vz[a] - vz[b]);
+                        if (dist[b] <= apartWay(d, vr[a] + vr[b])) continue;
+                        clashes++;
+
+                        final double even = vr[b] / (vr[a] + vr[b]);
+                        final double shareA = mov[a] <= 0.0 ? 0.0 : mov[b] <= 0.0 ? 1.0 : even;
+                        final double shareB = mov[b] <= 0.0 ? 0.0 : mov[a] <= 0.0 ? 1.0 : 1.0 - even;
+                        if (shareA + shareB <= 0.0) continue;
+                        double ux, uz;
+                        if (d > 1.0E-3) {
+                            ux = (vx[a] - vx[b]) / d;
+                            uz = (vz[a] - vz[b]) / d;
+                        } else {
+                            final int p0 = adj[adjAt[a]], p1 = deg[a] > 1 ? adj[adjAt[a] + 1] : a;
+                            final double tx = vx[p1] - vx[p0], tz = vz[p1] - vz[p0], tl = Math.max(1.0E-6, Math.hypot(tx, tz));
+                            ux = -tz / tl;
+                            uz = tx / tl;
+                        }
+                        final double lack = apartNeed(vr, vy, a, b) - d;
+                        if (lack * shareA > pm[a]) {
+                            pm[a] = lack * shareA;
+                            px[a] = ux * pm[a];
+                            pz[a] = uz * pm[a];
+                        }
+                        if (lack * shareB > pm[b]) {
+                            pm[b] = lack * shareB;
+                            px[b] = -ux * pm[b];
+                            pz[b] = -uz * pm[b];
+                        }
+                    }
+                    for (int q = 0; q < touched.size(); q++) dist[touched.getInt(q)] = Double.POSITIVE_INFINITY;
+                    touched.clear();
+                }
+                if (round == 0 && !neighbour) WatershedStats.apartClashes.add(clashes);
+                if (clashes == 0 || round == APART_ROUNDS) {
+                    if (!neighbour) WatershedStats.apartLeft.add(clashes);
+                    break;
+                }
+
+                Arrays.fill(sm, 0.0);
+                for (int v = 0; v < nv; v++) {
+                    if (pm[v] <= 0.0) continue;
+                    final int spread = APART_SPREAD + (int) Math.round(vr[v] / NODE_SPACING);
+                    stamp++;
+                    int head = 0, tail = 0;
+                    queue[tail++] = v;
+                    seen[v] = stamp;
+                    hops[v] = 0;
+                    while (head < tail) {
+                        final int u = queue[head++];
+                        final double taper = 0.5 + 0.5 * Math.cos(Math.PI * hops[u] / (spread + 1));
+                        if (pm[v] * taper > sm[u]) {
+                            sm[u] = pm[v] * taper;
+                            sx[u] = px[v] * taper;
+                            sz[u] = pz[v] * taper;
+                        }
+                        if (hops[u] >= spread) continue;
+                        for (int e = adjAt[u]; e < adjAt[u + 1]; e++) {
+                            final int w = adj[e];
+                            if (seen[w] == stamp) continue;
+                            seen[w] = stamp;
+                            hops[w] = hops[u] + 1;
+                            queue[tail++] = w;
+                        }
+                    }
+                }
+                for (int u = 0; u < nv; u++) {
+                    if (sm[u] <= 0.0 || off[u] || byMain[u] || mov[u] <= 0.0) continue;
+                    double mx = sx[u] * mov[u], mz = sz[u] * mov[u];
+                    final double len = Math.hypot(mx, mz);
+                    if (len > APART_STEP) {
+                        mx *= APART_STEP / len;
+                        mz *= APART_STEP / len;
+                    }
+                    if (!roomFor(vx[u] + mx, vz[u] + mz, vy[u], vr[u])) {
+                        mx *= 0.5;
+                        mz *= 0.5;
+                        if (!roomFor(vx[u] + mx, vz[u] + mz, vy[u], vr[u])) continue;
+                    }
+                    vx[u] += mx;
+                    vz[u] += mz;
+                    if (!moved[u]) movedCount++;
+                    moved[u] = true;
+                }
+            }
+
+            final boolean[] bentApart = new boolean[nv];
+            for (int v = 0; v < nv; v++) {
+                if (!moved[v]) continue;
+                bentApart[v] = true;
+                for (int e = adjAt[v]; e < adjAt[v + 1]; e++) bentApart[adj[e]] = true;
+            }
+            final int[] left = new int[ELBOW_NODES], right = new int[ELBOW_NODES];
+            final double[] nxs = new double[2 * ELBOW_NODES + 1], nzs = new double[2 * ELBOW_NODES + 1];
+            int elbows = 0;
+            for (int j = 0; j < nv; j++) {
+                if (members[j] != 2 && !bentApart[j] || deg[j] != 2 || off[j] || mov[j] <= 0.0) continue;
+                final int reach = Math.max(1, (int) Math.ceil(vr[j] / NODE_SPACING));
+                final int a = alongFrom(j, adj[adjAt[j]], reach, deg, adjAt, adj);
+                final int b = alongFrom(j, adj[adjAt[j] + 1], reach, deg, adjAt, adj);
+                final double t1 = Math.atan2(vz[j] - vz[a], vx[j] - vx[a]), t2 = Math.atan2(vz[b] - vz[j], vx[b] - vx[j]);
+                double turn = Math.abs(t2 - t1);
+                if (turn > Math.PI) turn = 2.0 * Math.PI - turn;
+                final double arc = Math.hypot(vx[j] - vx[a], vz[j] - vz[a]) + Math.hypot(vx[b] - vx[j], vz[b] - vz[j]);
+                final double want = BEND_LEAST * 2.0 * vr[j];
+                if (turn < 1.0E-6 || arc / turn >= want) continue;
+
+                final int out = Math.min(ELBOW_NODES, Math.max(2,
+                        (int) Math.ceil(want * Math.tan(0.5 * Math.min(turn, 2.6)) / NODE_SPACING)));
+                final int nl = chainFrom(j, adj[adjAt[j]], left, deg, adjAt, adj);
+                final int nr = chainFrom(j, adj[adjAt[j] + 1], right, deg, adjAt, adj);
+                final int m = Math.min(out, Math.min(nl, nr));
+                if (m < 2) continue;
+
+                final int p1 = left[m - 1], p2 = right[m - 1];
+                boolean fits = true;
+                for (int i = -(m - 1); i <= m - 1 && fits; i++) {
+                    final int u = i < 0 ? left[-i - 1] : i > 0 ? right[i - 1] : j;
+                    if (deg[u] != 2 || off[u] || mov[u] <= 0.0) {
+                        fits = false;
+                        break;
+                    }
+                    final double s = 0.5 + 0.5 * i / m, q = 1.0 - s;
+                    final double bx = q * q * vx[p1] + 2.0 * s * q * vx[j] + s * s * vx[p2];
+                    final double bz = q * q * vz[p1] + 2.0 * s * q * vz[j] + s * s * vz[p2];
+                    final double nx = Mth.lerp(mov[u], vx[u], bx), nz = Mth.lerp(mov[u], vz[u], bz);
+                    if (!elbowRoom(nx, nz, vx[u], vz[u], vy[u], vr[u])) fits = false;
+                    nxs[i + ELBOW_NODES] = nx;
+                    nzs[i + ELBOW_NODES] = nz;
+                }
+                if (!fits) continue;
+                for (int i = -(m - 1); i <= m - 1; i++) {
+                    final int u = i < 0 ? left[-i - 1] : i > 0 ? right[i - 1] : j;
+                    vx[u] = nxs[i + ELBOW_NODES];
+                    vz[u] = nzs[i + ELBOW_NODES];
+                    if (!moved[u]) movedCount++;
+                    moved[u] = true;
+                }
+                elbows++;
+            }
+            if (!neighbour) {
+                WatershedStats.apartMoved.add(movedCount);
+                WatershedStats.elbowsEased.add(elbows);
+            }
+            if (movedCount == 0) return;
+
+            final java.util.IdentityHashMap<WatershedPath, Integer> indexOf = new java.util.IdentityHashMap<>();
+            for (int k = 0; k < np; k++) indexOf.put(pieces.get(k), k);
+            for (List<WatershedPath> list : tile.pathsByRegion.values()) {
+                for (int i = 0; i < list.size(); i++) {
+                    final WatershedPath p = list.get(i);
+                    final Integer k = indexOf.get(p);
+                    if (k == null) continue;
+                    double[] xs = null, zs = null;
+                    for (int t = 0; t < p.validNodeCount; t++) {
+                        final int v = vertexOf[first[k] + t];
+                        if (!moved[v]) continue;
+                        if (xs == null) {
+                            xs = p.segmentsX.clone();
+                            zs = p.segmentsZ.clone();
+                        }
+                        xs[t] = vx[v];
+                        zs[t] = vz[v];
+                    }
+                    if (xs != null) {
+                        list.set(i, new WatershedPath(p.nodeCount, p.validNodeCount, p.hitMainRiver, xs, zs, p.segmentsY,
+                                p.segmentsTerrainY, p.segmentWidths));
+                    }
+                }
+            }
+        }
+
+        private boolean elbowRoom(double x, double z, double ox, double oz, double level, double width) {
+            final double g = groundAt(h, x, z), g0 = groundAt(h, ox, oz);
+            final double top = level + MEANDER_ROOM_PER_WIDTH * width + MEANDER_ROOM_RISE, bottom = level - MEANDER_ROOM_DROP;
+            return g <= Math.max(top, g0) && g >= Math.min(bottom, g0);
+        }
+
+        private static double apartNeed(double[] vr, int[] vy, int a, int b) {
+            return vr[a] + vr[b] + APART_BANK + Math.min(MEANDER_GAP_MAX, MEANDER_GAP_PER_BLOCK * Math.abs(vy[a] - vy[b]));
+        }
+
+        private static double apartWay(double d, double rr) {
+            return Math.max(APART_NET * d, d + APART_NET_WIDTHS * 2.0 * rr) + APART_NET_MORE;
+        }
+
+        private static long apartCell(int gx, int gz) {
+            return ((long) gx << 32) ^ (gz & 0xFFFFFFFFL);
+        }
+
+        private static void walkAlong(int from, double limit, double[] vx, double[] vz, int[] adjAt, int[] adj, int[] linkAt,
+                int[] link, double[] dist, it.unimi.dsi.fastutil.ints.IntArrayList touched,
+                it.unimi.dsi.fastutil.longs.LongHeapPriorityQueue heap) {
+            heap.clear();
+            dist[from] = 0.0;
+            touched.add(from);
+            heap.enqueue(from);
+            while (!heap.isEmpty()) {
+                final long e = heap.dequeueLong();
+                final int u = (int) (e & 0xFFFFFFL);
+                if (e >>> 24 != Math.round(dist[u] * 1024.0)) continue;
+                for (int k = adjAt[u], end = adjAt[u + 1] + linkAt[u + 1] - linkAt[u]; k < end; k++) {
+                    final int w = k < adjAt[u + 1] ? adj[k] : link[linkAt[u] + k - adjAt[u + 1]];
+                    final double nd = dist[u] + Math.hypot(vx[w] - vx[u], vz[w] - vz[u]);
+                    if (nd > limit || nd >= dist[w]) continue;
+                    if (dist[w] == Double.POSITIVE_INFINITY) touched.add(w);
+                    dist[w] = nd;
+                    heap.enqueue(Math.round(nd * 1024.0) << 24 | w);
+                }
+            }
+        }
+
+        private static int alongFrom(int j, int next, int steps, int[] deg, int[] adjAt, int[] adj) {
+            int prev = j, at = next;
+            for (int s = 1; s < steps && deg[at] == 2; s++) {
+                final int on = adj[adjAt[at]] == prev ? adj[adjAt[at] + 1] : adj[adjAt[at]];
+                prev = at;
+                at = on;
+            }
+            return at;
+        }
+
+        private static int chainFrom(int j, int next, int[] out, int[] deg, int[] adjAt, int[] adj) {
+            int prev = j, at = next, n = 0;
+            while (n < out.length) {
+                out[n++] = at;
+                if (deg[at] != 2) break;
+                final int on = adj[adjAt[at]] == prev ? adj[adjAt[at] + 1] : adj[adjAt[at]];
+                prev = at;
+                at = on;
+            }
+            return n;
         }
 
         private static long nodeKey(WatershedPath p, int i) {
@@ -5233,9 +6395,12 @@ public final class BasinTile {
 
         private void emit(int[] buf, int from, int to, int ownerRegion, boolean tapersAtSource, boolean startsAtLake,
                 boolean opensAtConfluence, boolean endIsMouth,
-                boolean hitMain, int inletLakeY, MainRiverPoint mainAt, double mouthOffset) {
+                boolean hitMain, int inletLakeY, MainRiverPoint mainAt, double mouthOffset,
+                boolean opensOnRiver, boolean endsOnRiver) {
             final int m = to - from + 1;
             if (m < 2 || !isCoreRegion(ownerRegion)) return;
+
+            final boolean through = endsOnRiver && !endIsMouth && mainUp(buf[to]) == buf[to - 1];
 
             double[] pts = new double[m * 3];
             for (int k = 0; k < m; k++) {
@@ -5254,7 +6419,8 @@ public final class BasinTile {
                 if (dn >= 0 && main >= 0 && main != buf[to - 1]) turnIntoConfluence(pts, m, buf[to - 1], jc, dn, main);
             }
 
-            pts = spline(pts, SPLINE_STRIDE);
+            pts = spline(pts, SPLINE_STRIDE, opensOnRiver ? cellOn(buf[from], SPLINE_STRIDE, false) : null,
+                    through ? cellOn(buf[to], SPLINE_STRIDE, true) : null, through);
             final double[] course = resample(pts, NODE_SPACING);
             final int nc = course.length / 3;
             if (nc < 2) return;
@@ -5272,7 +6438,7 @@ public final class BasinTile {
                 final double ends = (endIsMouth ? smoothstep((total - k * NODE_SPACING) / mouthFade) : 1.0)
                         * (tapersAtSource ? smoothstep(k * NODE_SPACING / sourceFade) : 1.0);
 
-                final double tj = joins && i0 == m - 2 ? 0.0 : t;
+                final double tj = joins && !through && i0 == m - 2 ? 0.0 : t;
                 final double d = sway(course[k * 3], course[k * 3 + 1], buf[from + i0], buf[from + i0 + 1], tj, tj, ends);
                 sx[k] = d * swayNormal[0];
                 sz[k] = d * swayNormal[1];
@@ -5287,32 +6453,26 @@ public final class BasinTile {
 
                 final boolean whole = tapersAtSource && want > total;
                 final double blend = Math.max(NODE_SPACING, Math.min(want, total));
-                for (int k = 0; k < nc; k++) {
-                    final double w = whole ? 1.0 : smoothstep(1.0 - (total - k * NODE_SPACING) / blend);
-                    final double mx = (ex - sx[k]) * w, mz = (ez - sz[k]) * w;
+                final double[] w = new double[nc];
+                for (int k = 0; k < nc; k++) w[k] = whole ? 1.0 : smoothstep(1.0 - (total - k * NODE_SPACING) / blend);
+                swayToward(course, sx, sz, nc, m, buf, from, ex, ez, w, nc - 1);
+            }
 
-                    double f = 1.0;
-                    final double len = Math.hypot(mx, mz);
-                    if (k < nc - 1 && len > 1.0) {
-                        final double u = Mth.clamp(course[k * 3 + 2], 0.0, m - 1);
-                        final int i0 = Math.min(m - 2, (int) u);
-                        final int a = buf[from + i0], b = buf[from + i0 + 1];
-                        final double level = Mth.lerp(u - i0, breached[a], breached[b]);
-                        final double width = Mth.lerp(u - i0, cellWidth(a), cellWidth(b));
-                        final double px = course[k * 3] + sx[k], pz = course[k * 3 + 1] + sz[k];
-                        for (double s = 2.0; ; s += 2.0) {
-                            final double q = Math.min(1.0, s / len);
-                            if (!roomFor(px + mx * q, pz + mz * q, level, width)) {
-                                f = (s - 2.0) / len;
-                                break;
-                            }
-                            if (q >= 1.0) break;
-                        }
-                    }
-                    sx[k] += mx * f;
-                    sz[k] += mz * f;
+            if (opensAtConfluence && nc >= 3) {
+                double ahead = 0.0;
+                for (int k = 1; k < nc && k * NODE_SPACING <= MEANDER_JOIN_BLEND; k++) {
+                    ahead = Math.max(ahead, Math.hypot(sx[k] - sx[0], sz[k] - sz[0]) - MEANDER_OPEN_RATE * k * NODE_SPACING);
+                }
+                if (ahead > 0.0) {
+                    final double blend = Math.max(NODE_SPACING, Math.min(MEANDER_JOIN_BLEND + MEANDER_JOIN_PER_BLOCK * ahead, total));
+                    final double[] w = new double[nc];
+                    for (int k = 0; k < nc; k++) w[k] = smoothstep(1.0 - k * NODE_SPACING / blend);
+                    swayToward(course, sx, sz, nc, m, buf, from, sx[0], sz[0], w, 0);
+                    WatershedStats.confluencesEasedOut.increment();
                 }
             }
+
+            if (underCells != null) underJoints(course, sx, sz, nc, m, buf, from);
 
             final double[] radius = new double[nc];
             for (int k = 0; k < nc; k++) {
@@ -5332,7 +6492,11 @@ public final class BasinTile {
             }
             untangle(course, sx, sz, radius, nc);
 
-            final double[] nodes = cutNecks(course, sx, sz, radius, nc);
+            double[] nodes = cutNecks(course, sx, sz, radius, nc);
+
+            if (nodes.length >= 3 * SWAY_SMOOTH_LEAST) nodes = resample(spline(nodes, 1), NODE_SPACING);
+
+            easeTightBends(nodes, buf, from, m);
             final int n = nodes.length / 3;
             double[] xs = new double[n], zs = new double[n];
             for (int k = 0; k < n; k++) {
@@ -5364,7 +6528,8 @@ public final class BasinTile {
                 final float water = Math.min(upWater, (float) (breached[c0] * (1.0 - tw) + b1 * tw));
                 final float terrain = (float) (h[c0] * (1.0 - tw) + h[c1] * tw);
                 upWater = water;
-                double width = cellWidth(cc);
+
+                double width = cellWidth(joins && c1 == buf[to] ? c0 : cc);
                 if (toldWs != null && (seamTarget[c0] > 0.0f || seamTarget[c1] > 0.0f)) {
                     final float t0 = seamTarget[c0], t1 = seamTarget[c1];
                     toldWs[k] = t0 > 0.0f && t1 > 0.0f ? Math.min(t0, t1) : Math.max(t0, t1);
@@ -5410,44 +6575,6 @@ public final class BasinTile {
                 reverse(keepWs);
             }
 
-            if (endIsMouth) {
-                if (inletLakeY != Integer.MIN_VALUE) {
-                    ys[0] = inletLakeY;
-                } else {
-                    ys[0] = seaLevel - 1;
-                }
-            }
-
-            for (int k = 1; k < n - 1; k++) {
-                if (tys[k] - tys[k - 1] >= WATERFALL_MIN_DROP) {
-                    ys[k] = Math.max(ys[k], Math.min(tys[k] - 1, ys[k + 1]));
-                }
-            }
-            for (int k = 1; k < n; k++) {
-                if (ys[k] < ys[k - 1]) ys[k] = ys[k - 1];
-            }
-            collapseCliffs(ys, tys, fixed);
-
-            if (hitMain) {
-                mouthRamp(ys, fixed, nodesInMain(xs, zs), gorgeAtMouth(buf, from, to)
-                        ? seaLevel + 1 + (int) HydrologyManager.LOWLAND_FALL_MIN : Integer.MAX_VALUE);
-            }
-
-            if (opensAtConfluence) {
-                junctionHead(ys, tys, fixed, (int) Math.ceil((cellWidth(buf[from]) + JUNCTION_HEAD_MARGIN) / NODE_SPACING));
-            }
-            final int headCell = buf[from];
-
-            int[] poolGround = tys;
-            for (int k = 0; k < n; k++) {
-                if (!underNode[k]) continue;
-                if (poolGround == tys) poolGround = tys.clone();
-                poolGround[k] = ys[k];
-            }
-            stepPools(ys, poolGround, fixed, seed ^ ((long) (cx0 + (headCell & W_MASK)) * 341873128712L)
-                    ^ ((long) (cz0 + (headCell >> W_SHIFT)) * 132897987541L) ^ 0x5DEECE66DL, waterfalls,
-                    opensAtConfluence);
-
             double[] sm = new double[n];
             for (int k = 0; k < n; k++) {
                 double a = ws[Math.max(0, k - 1)], b = ws[k], c = ws[Math.min(n - 1, k + 1)];
@@ -5455,6 +6582,19 @@ public final class BasinTile {
             }
             for (int k = n - 2; k >= 0; k--) {
                 if (sm[k] < sm[k + 1]) sm[k] = sm[k + 1];
+            }
+
+            if (opensAtConfluence) {
+                final int in = mainUp(buf[from]);
+                if (in >= 0) {
+                    final double wIn = Math.min(sm[n - 1], cellWidth(in));
+                    final double run = Math.max(JUNCTION_WIDEN_MIN, JUNCTION_WIDEN * sm[n - 1]);
+                    for (int k = n - 1; k >= 0; k--) {
+                        final double s = (n - 1 - k) * NODE_SPACING;
+                        if (s >= run) break;
+                        sm[k] = wIn + (sm[k] - wIn) * smoothstep(s / run);
+                    }
+                }
             }
 
             if (toldWs != null) {
@@ -5480,7 +6620,70 @@ public final class BasinTile {
                 }
             }
 
+            final int labRawMouth = ys[0];
+
+            if (endIsMouth) {
+                if (inletLakeY != Integer.MIN_VALUE) {
+                    ys[0] = inletLakeY;
+                } else {
+                    ys[0] = seaLevel - 1 + (hitMain ? mainRaise[buf[to]] : 0);
+                }
+            }
+            if (endIsMouth || endsOnRiver) perchedMouth(ys, tys, fixed, xs, zs, n);
+
+            for (int k = 1; k < n - 1; k++) {
+                if (tys[k] - tys[k - 1] >= WATERFALL_MIN_DROP) {
+                    ys[k] = Math.max(ys[k], Math.min(tys[k] - 1, ys[k + 1]));
+                }
+            }
+            for (int k = 1; k < n; k++) {
+                if (ys[k] < ys[k - 1]) ys[k] = ys[k - 1];
+            }
+            collapseTall(ys, tys, fixed, underNode, xs, zs, sm, seed, tallFallOften, tallFallMax);
+            collapseCliffs(ys, tys, fixed);
+            collapseSteep(ys, tys, fixed, underNode);
+
+            if (hitMain) {
+                mouthRamp(ys, fixed, nodesInMain(xs, zs), gorgeAtMouth(buf, from, to)
+                        ? seaLevel + 1 + (int) HydrologyManager.LOWLAND_FALL_MIN : Integer.MAX_VALUE);
+            }
+
+            if (opensAtConfluence) {
+                junctionHead(ys, tys, fixed, (int) Math.ceil((cellWidth(buf[from]) + JUNCTION_HEAD_MARGIN) / NODE_SPACING));
+            }
+            final int headCell = buf[from];
+
+            int[] poolGround = tys;
+            for (int k = 0; k < n; k++) {
+                if (!underNode[k]) continue;
+                if (poolGround == tys) poolGround = tys.clone();
+                poolGround[k] = ys[k];
+            }
+            stepPools(ys, poolGround, fixed, seed ^ ((long) (cx0 + (headCell & W_MASK)) * 341873128712L)
+                    ^ ((long) (cz0 + (headCell >> W_SHIFT)) * 132897987541L) ^ 0x5DEECE66DL, waterfalls,
+                    opensAtConfluence);
+
+            if (poolGround != tys) underFalls(ys, fixed, underNode, xs, zs, seed);
+
             WatershedPath path = new WatershedPath(n, n, endIsMouth && hitMain, xs, zs, ys, tys, sm);
+            if (LAB_EMIT_AT != null && xs[0] >= LAB_EMIT_AT[0] && zs[0] >= LAB_EMIT_AT[1] && xs[0] <= LAB_EMIT_AT[2]
+                    && zs[0] <= LAB_EMIT_AT[3]) {
+                final int mc = buf[to];
+                final StringBuilder sb = new StringBuilder("emit tile ").append(tile.tileX).append(',').append(tile.tileZ)
+                        .append(" neighbour ").append(neighbour).append(" mouth ").append(Math.round(xs[0])).append(',')
+                        .append(Math.round(zs[0])).append(" endIsMouth ").append(endIsMouth).append(" hitMain ").append(hitMain)
+                        .append(" lakeY ").append(inletLakeY).append(" endsOnRiver ").append(endsOnRiver)
+                        .append(" opensOnRiver ").append(opensOnRiver).append(" raw ").append(labRawMouth)
+                        .append(" cell ").append(cx0 + (mc & W_MASK)).append(',').append(cz0 + (mc >> W_SHIFT))
+                        .append(" h ").append(h[mc]).append(" filled ").append(filled[mc]).append(" breached ").append(breached[mc])
+                        .append(" mainRiver ").append(mainRiver[mc]).append(" sink ").append(sink[mc]).append(" raise ")
+                        .append(mainRaise[mc]).append(" lake ").append(lakeId[mc]).append(" ys");
+                for (int k = 0; k < n; k++) {
+                    sb.append(' ').append(ys[k]).append('/').append(tys[k]).append('@').append(Math.round(xs[k])).append(',')
+                            .append(Math.round(zs[k]));
+                }
+                appendLabLog(sb.append('\n'));
+            }
             tile.pathsByRegion.get(regionKeyOf(ownerRegion)).add(path);
             WatershedStats.pathsEmitted.increment();
             for (int k = 0; k < n; k++) {
@@ -5489,6 +6692,24 @@ public final class BasinTile {
                     WatershedStats.gorgeNodes.increment();
                     WatershedStats.maxGorge.accumulateAndGet(gorge, Math::max);
                 }
+            }
+        }
+
+        private static final int PERCHED_MOUTH_NODES = 8;
+        private static final int PERCHED_OVER = 2;
+
+        private void perchedMouth(int[] ys, int[] tys, boolean[] fixed, double[] xs, double[] zs, int n) {
+            final int last = Math.min(n - 2, PERCHED_MOUTH_NODES);
+            for (int k = 1; k <= last; k++) {
+                if (fixed[k]) continue;
+                final int top = CoarseHeightField.surfaceAt(Mth.floor(xs[k]), Mth.floor(zs[k]), generator, randomState) - 1;
+                if (HydrologyManager.labCarveHere(Mth.floor(xs[k]), Mth.floor(zs[k]))) {
+                    com.mojang.logging.LogUtils.getLogger().info("[labPerched] node {} at {},{} water {} terrain {} ground {}",
+                            k, Mth.floor(xs[k]), Mth.floor(zs[k]), ys[k], tys[k], top);
+                }
+                if (ys[k] - top < PERCHED_OVER) continue;
+                ys[k] = Math.min(ys[k], Math.max(ys[k - 1], top - 1));
+                tys[k] = Math.min(tys[k], top + 1);
             }
         }
 
@@ -5511,7 +6732,9 @@ public final class BasinTile {
 
             final double keep = lake >= 0 ? cellWidth(mouthCell) + 2.0 : 0.0;
             final double edge0 = coreEdgeDistance(x0, z0);
-            double firstWet = Double.NaN, lastWet = Double.NaN;
+
+            double firstWet = Double.NaN, lastWet = Double.NaN, runFrom = Double.NaN, runTo = Double.NaN;
+            double firstSeen = Double.NaN;
             for (int s = 0; s <= MOUTH_WALK_BLOCKS + 2 * MOUTH_OVERSHOOT_BLOCKS; s++) {
                 final double x = x0 + dx * s, z = z0 + dz * s;
                 if (s > 0 && keep > 0.0 && coreEdgeDistance(x, z) < Math.min(keep, edge0)) break;
@@ -5519,13 +6742,29 @@ public final class BasinTile {
                         ? lakeWaterAt(x, z, lake)
                         : CoarseHeightField.surfaceAt(Mth.floor(x), Mth.floor(z), generator, randomState) < seaLevel;
                 if (wet) {
-                    if (Double.isNaN(firstWet)) firstWet = s;
-                    lastWet = s;
-                    if (s - firstWet >= 2 * MOUTH_OVERSHOOT_BLOCKS) break;
-                } else if (!Double.isNaN(firstWet) || s >= MOUTH_WALK_BLOCKS) {
-                    break;
+                    if (Double.isNaN(runFrom)) runFrom = s;
+                    if (Double.isNaN(firstSeen)) firstSeen = s;
+                    runTo = s;
+                    if (s - runFrom >= 2 * MOUTH_OVERSHOOT_BLOCKS) break;
+                    continue;
                 }
+                if (!Double.isNaN(runFrom)) {
+                    final boolean puddle = runTo - runFrom + 1 < MOUTH_PUDDLE_BLOCKS;
+                    if (Double.isNaN(firstWet) || !puddle) {
+                        firstWet = runFrom;
+                        lastWet = runTo;
+                    }
+                    runFrom = Double.NaN;
+                    if (!puddle) break;
+                }
+                if (s >= MOUTH_WALK_BLOCKS) break;
             }
+
+            if (!Double.isNaN(runFrom) && (Double.isNaN(firstWet) || runTo - runFrom + 1 >= MOUTH_PUDDLE_BLOCKS)) {
+                firstWet = runFrom;
+                lastWet = runTo;
+            }
+            if (!Double.isNaN(firstWet) && firstWet != firstSeen) WatershedStats.mouthsPastPuddle.increment();
             if (!Double.isNaN(firstWet)) {
                 final double in = firstWet + Math.min(MOUTH_OVERSHOOT_BLOCKS, (lastWet - firstWet) / 2.0);
                 pts[last] = x0 + dx * in;
@@ -5837,12 +7076,18 @@ public final class BasinTile {
     }
 
     static double[] spline(double[] pts, int stride) {
+        return spline(pts, stride, null, null, false);
+    }
+
+    static double[] spline(double[] pts, int stride, double[] before, double[] after, boolean strideToEnd) {
         final int n = pts.length / 3;
         if (n < 3) return pts;
         final int[] idx = new int[n];
         int c = 0;
-        for (int k = 0; k < n - 2; k += stride) idx[c++] = k;
-        idx[c++] = n - 2;
+        final int back = strideToEnd ? n - 1 - stride : n - 2;
+        idx[c++] = 0;
+        for (int k = stride; k < back; k += stride) idx[c++] = k;
+        if (back > 0) idx[c++] = back;
         idx[c++] = n - 1;
         final double[] q = new double[2];
         double[] out = new double[Math.max(16, n * 24)];
@@ -5850,9 +7095,10 @@ public final class BasinTile {
         for (int i = 0; i + 1 < c; i++) {
             final int a = idx[i], b = idx[i + 1];
             final double x1 = pts[a * 3], z1 = pts[a * 3 + 1], x2 = pts[b * 3], z2 = pts[b * 3 + 1];
-            final double x0 = i > 0 ? pts[idx[i - 1] * 3] : 2 * x1 - x2, z0 = i > 0 ? pts[idx[i - 1] * 3 + 1] : 2 * z1 - z2;
-            final double x3 = i + 2 < c ? pts[idx[i + 2] * 3] : 2 * x2 - x1;
-            final double z3 = i + 2 < c ? pts[idx[i + 2] * 3 + 1] : 2 * z2 - z1;
+            final double x0 = i > 0 ? pts[idx[i - 1] * 3] : before != null ? before[0] : 2 * x1 - x2;
+            final double z0 = i > 0 ? pts[idx[i - 1] * 3 + 1] : before != null ? before[1] : 2 * z1 - z2;
+            final double x3 = i + 2 < c ? pts[idx[i + 2] * 3] : after != null ? after[0] : 2 * x2 - x1;
+            final double z3 = i + 2 < c ? pts[idx[i + 2] * 3 + 1] : after != null ? after[1] : 2 * z2 - z1;
             final int steps = Math.max(1, (int) Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 1.5));
             for (int j = 0; j < steps; j++) {
                 final double t = (double) j / steps;
@@ -5951,6 +7197,68 @@ public final class BasinTile {
         }
     }
 
+    static void collapseTall(int[] ys, int[] tys, boolean[] fixed, boolean[] under, double[] xs, double[] zs, double[] ws,
+            long seed, Config.TallFalls often, int max) {
+        if (often == Config.TallFalls.NEVER || max < TALL_FALL_MIN) return;
+        final int n = ys.length, last = n - 1 - STEP_END_NODES;
+        int k = Math.max(0, STEP_END_NODES - 1);
+        while (k < last) {
+            final int foot = ys[k];
+
+            int far = k + 1;
+            while (far <= last && !fixed[far] && !under[far] && tys[far] - foot <= max) far++;
+            int head = -1;
+            for (int i = far; i >= k + 2 && head < 0; i--) {
+                final int drop = ys[i] - foot;
+                if (drop >= TALL_FALL_MIN && drop <= max && drop >= TALL_FALL_RISE * (i - k)
+                        && 2.0 * ws[i] > TALL_FALL_WIDER) head = i;
+            }
+            if (head < 0) {
+                k++;
+                continue;
+            }
+            if (often == Config.TallFalls.RARE) {
+                long h = seed ^ Math.round(xs[head]) * 341873128712L ^ Math.round(zs[head]) * 132897987541L ^ 0x7A11FA11L;
+                h = (h ^ (h >>> 33)) * 0xFF51AFD7ED558CCDL;
+                h ^= h >>> 33;
+                if (Math.floorMod(h, TALL_FALL_RARE) != 0) {
+                    k = head;
+                    continue;
+                }
+            }
+            for (int i = k + 1; i < head; i++) {
+                ys[i] = foot;
+                tys[i] = foot + 1;
+            }
+            k = head;
+        }
+    }
+
+    static void collapseSteep(int[] ys, int[] tys, boolean[] fixed, boolean[] under) {
+        final int n = ys.length, last = n - 1 - STEP_END_NODES;
+        int k = Math.max(0, STEP_END_NODES - 1);
+        while (k < last) {
+            final int foot = ys[k];
+
+            int far = k + 1;
+            while (far <= last && !fixed[far] && !under[far] && tys[far] - foot <= CLIFF_SLOT_DEPTH) far++;
+            int head = -1;
+            for (int i = far; i >= k + 2 && head < 0; i--) {
+                final int drop = ys[i] - foot;
+                if (drop >= WATERFALL_MIN_DROP && drop >= STEEP_FALL_RISE * (i - k)) head = i;
+            }
+            if (head < 0) {
+                k++;
+                continue;
+            }
+            for (int i = k + 1; i < head; i++) {
+                ys[i] = foot;
+                tys[i] = foot + 1;
+            }
+            k = head;
+        }
+    }
+
     static void junctionHead(int[] ys, int[] tys, boolean[] fixed, int nodes) {
         final int n = ys.length, head = n - 1, base = ys[head];
         if (n < 3) return;
@@ -5972,6 +7280,25 @@ public final class BasinTile {
         }
         if (best < 0) return;
         for (int i = best + 1; i < head; i++) ys[i] = ys[best];
+    }
+
+    static void underFalls(int[] ys, boolean[] fixed, boolean[] under, double[] xs, double[] zs, long seed) {
+        final int n = ys.length;
+        int pool = Integer.MIN_VALUE, fall = 0;
+        for (int k = 1; k < n - 1; k++) {
+            if (!under[k] || fixed[k]) {
+                pool = Integer.MIN_VALUE;
+                continue;
+            }
+            if (pool == Integer.MIN_VALUE || ys[k] - pool >= fall) {
+                pool = ys[k];
+                final long hsh = it.unimi.dsi.fastutil.HashCommon.mix(seed ^ 0x2F0A11L
+                        ^ (long) Math.floor(xs[k]) * 341873128712L ^ (long) Math.floor(zs[k]) * 132897987541L);
+                fall = UNDER_FALL_LEAST + (int) Math.floorMod(hsh, (long) (UNDER_FALL_MOST - UNDER_FALL_LEAST + 1));
+                continue;
+            }
+            ys[k] = pool;
+        }
     }
 
     static void stepPools(int[] ys, int[] tys, boolean[] fixed, long seed, Config.WaterfallLevel level, boolean openHead) {

@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class WaterParticleMixin {
     @Inject(method = {"animateTick", "m_214162_"}, at = @At("HEAD"))
     private void dynamicwaters$animateRiverParticles(BlockState state, Level level, BlockPos pos, RandomSource random, CallbackInfo ci) {
-        if (!level.isClientSide) return;
+        if (!level.isClientSide()) return;
 
         if (!((Object)this instanceof LiquidBlock)) return;
 

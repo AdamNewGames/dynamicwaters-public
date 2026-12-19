@@ -4,7 +4,9 @@ import com.AdamNew.dynamicwaters.HydrologyManager;
 import com.AdamNew.dynamicwaters.MainRivers;
 import com.AdamNew.dynamicwaters.WaterfallCaves;
 import com.AdamNew.dynamicwaters.WatershedPath;
+import com.AdamNew.dynamicwaters.river.LongRivers;
 import com.AdamNew.dynamicwaters.river.RiverGraphEdge;
+import com.AdamNew.dynamicwaters.river.RiverNetworkBuilder;
 import com.AdamNew.dynamicwaters.terrain.CoarseHeightField;
 import com.AdamNew.dynamicwaters.terrain.WatershedLake;
 import com.mojang.brigadier.CommandDispatcher;
@@ -32,21 +34,44 @@ public final class RiverLocateCommand {
 
     private static final int LOWLAND_REACH = 1;
 
+    private static final int BRAID_REACH = 2, LONG_REACH = 2;
+
     private static final int FALL_MIN = 6;
 
     private static final int LAKE_MIN_CELLS = 8;
 
     private static final double GORGE_MIN = 0.5;
 
+    private static final double LOWLAND_FALL_BACK = 12.0;
+
     private enum Kind {
-        WATERFALL, CAVE, LAKE, DELTA, GORGE;
+        RIVER, LONG_RIVER, HORSESHOE, DOUBLE_LOOP, BRAIDED_RIVER, WATERFALL, CAVE, LAKE, DELTA, GORGE;
 
         String id() {
             return name().toLowerCase(Locale.ROOT);
         }
 
         boolean lowland() {
-            return this == DELTA || this == GORGE;
+            return this == DELTA || this == GORGE || this == RIVER || this == BRAIDED_RIVER;
+        }
+
+        LongRivers.Sight sight() {
+            return switch (this) {
+                case LONG_RIVER -> LongRivers.Sight.RIVER;
+                case HORSESHOE -> LongRivers.Sight.HORSESHOE;
+                case DOUBLE_LOOP -> LongRivers.Sight.DOUBLE_LOOP;
+                default -> null;
+            };
+        }
+
+        int reach() {
+            if (sight() != null) return LONG_REACH * LongRivers.CELL;
+            return lowland() ? (2 * regions() + 1) * MainRivers.REGION_SIZE / 2
+                    : MOUNTAIN_REACH * HydrologyManager.WATERSHED_REGION_SIZE;
+        }
+
+        int regions() {
+            return this == BRAIDED_RIVER ? BRAID_REACH : LOWLAND_REACH;
         }
     }
 
@@ -54,7 +79,7 @@ public final class RiverLocateCommand {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        final LiteralArgumentBuilder<CommandSourceStack> locate = Commands.literal("locate").requires(s -> s.hasPermission(2));
+        final LiteralArgumentBuilder<CommandSourceStack> locate = Commands.literal("locate").requires(s -> com.AdamNew.dynamicwaters.platform.Compat.hasPermission(s, 2));
         for (Kind kind : Kind.values()) {
             locate.then(Commands.literal(kind.id()).executes(context -> run(context.getSource(), kind)));
         }
@@ -74,17 +99,19 @@ public final class RiverLocateCommand {
         final MinecraftServer server = source.getServer();
         final Component what = Component.translatable("dynamicwaters.locate.kind." + kind.id());
         source.sendSystemMessage(Component.translatable("dynamicwaters.locate.searching", what));
-        CompletableFuture.supplyAsync(() -> kind.lowland()
+        CompletableFuture.supplyAsync(() -> kind.sight() != null ? findLong(kind, pos.x, pos.z, generator, randomState, seaLevel)
+                        : kind.lowland()
                         ? findLowland(kind, pos.x, pos.z, generator, randomState, seaLevel)
-                        : findMountain(kind, pos.x, pos.z, generator, randomState, seaLevel))
+                        : nearer(findMountain(kind, pos.x, pos.z, generator, randomState, seaLevel),
+                                kind == Kind.WATERFALL && RiverNetworkBuilder.terraced()
+                                        ? findLowlandFall(pos.x, pos.z, generator, randomState, seaLevel) : null, pos))
                 .whenComplete((found, error) -> server.execute(() -> report(source, kind, what, pos, found, error)));
         return 1;
     }
 
     private static void report(CommandSourceStack source, Kind kind, Component what, Vec3 pos, int[] found, Throwable error) {
         if (error != null || found == null) {
-            final int reach = kind.lowland() ? (2 * LOWLAND_REACH + 1) * MainRivers.REGION_SIZE / 2
-                    : MOUNTAIN_REACH * HydrologyManager.WATERSHED_REGION_SIZE;
+            final int reach = kind.reach();
             LOG.info("Dynamic Waters: no {} within {} blocks of {} {}{}", kind.id(), reach, Mth.floor(pos.x), Mth.floor(pos.z),
                     error != null ? " (" + error + ")" : "");
             source.sendFailure(Component.translatable("dynamicwaters.locate.none", what, reach));
@@ -179,6 +206,26 @@ public final class RiverLocateCommand {
         return new int[] { bx, lake.waterY, bz, bx, lake.waterY + 1, bz };
     }
 
+    private static int[] findLong(Kind kind, double x, double z, ChunkGenerator generator, RandomState randomState, int seaLevel) {
+        final double[] at = MainRivers.nearestLong(kind.sight(), x, z, LONG_REACH, generator, randomState);
+        if (at == null) return null;
+        MainRivers.findNearest(at[0], at[1], generator, HydrologyManager.getDummyAccessor(), randomState);
+        final double[] on = new double[2];
+        int water = seaLevel - 1;
+        double near = Double.MAX_VALUE;
+        for (RiverGraphEdge edge : MainRivers.riversAt(at[0], at[1])) {
+            if (edge.delta()) continue;
+            final double d = edge.fractal().nearestPoint(at[0], at[1], on);
+            if (d >= near) continue;
+            near = d;
+            water = HydrologyManager.edgeWaterY(edge, on[0], on[1], seaLevel);
+        }
+        final boolean land = kind == Kind.HORSESHOE;
+        final int sx = Mth.floor(land ? at[2] : at[0]), sz = Mth.floor(land ? at[3] : at[1]);
+        final int sy = land ? Math.max(water, CoarseHeightField.surfaceAt(sx, sz, generator, randomState)) + 1 : water + 2;
+        return new int[] { Mth.floor(at[0]), water, Mth.floor(at[1]), sx, sy, sz };
+    }
+
     private static int[] findLowland(Kind kind, double x, double z, ChunkGenerator generator, RandomState randomState,
             int seaLevel) {
         final int size = MainRivers.REGION_SIZE;
@@ -186,9 +233,20 @@ public final class RiverLocateCommand {
         final double[] on = new double[2], ground = new double[1];
         int[] best = null;
         double bestSq = Double.MAX_VALUE;
-        for (int rx = hx - LOWLAND_REACH; rx <= hx + LOWLAND_REACH; rx++) {
-            for (int rz = hz - LOWLAND_REACH; rz <= hz + LOWLAND_REACH; rz++) {
+        final int reach = kind.regions();
+        for (int rx = hx - reach; rx <= hx + reach; rx++) {
+            for (int rz = hz - reach; rz <= hz + reach; rz++) {
                 for (RiverGraphEdge edge : MainRivers.getRegion(rx, rz, generator, HydrologyManager.getDummyAccessor(), randomState)) {
+                    if (kind == Kind.RIVER || kind == Kind.BRAIDED_RIVER) {
+                        if (edge.delta() || kind == Kind.BRAIDED_RIVER && edge.braid() == null) continue;
+                        final double d = edge.fractal().nearestPoint(x, z, on);
+                        if (d >= bestSq) continue;
+                        bestSq = d;
+                        final int water = HydrologyManager.edgeWaterY(edge, on[0], on[1], seaLevel);
+                        best = new int[] { Mth.floor(on[0]), water, Mth.floor(on[1]),
+                                Mth.floor(on[0]), water + 2, Mth.floor(on[1]) };
+                        continue;
+                    }
                     if (kind == Kind.DELTA) {
                         if (!edge.delta()) continue;
                         final double d = edge.fractal().nearestPoint(x, z, on);
@@ -205,13 +263,49 @@ public final class RiverLocateCommand {
                         if (d >= bestSq) continue;
                         if (HydrologyManager.lowlandGorgeAt(edge, s[i], s[i + 1], generator, randomState, ground) < GORGE_MIN) continue;
                         bestSq = d;
-                        best = new int[] { Mth.floor(s[i]), seaLevel - 1, Mth.floor(s[i + 1]),
-                                Mth.floor(s[i]), seaLevel + 1, Mth.floor(s[i + 1]) };
+                        final int water = HydrologyManager.edgeWaterY(edge, s[i], s[i + 1], seaLevel);
+                        best = new int[] { Mth.floor(s[i]), water, Mth.floor(s[i + 1]),
+                                Mth.floor(s[i]), water + 2, Mth.floor(s[i + 1]) };
                     }
                 }
             }
         }
         return best;
+    }
+
+    private static int[] findLowlandFall(double x, double z, ChunkGenerator generator, RandomState randomState, int seaLevel) {
+        final int size = MainRivers.REGION_SIZE;
+        final int hx = Math.floorDiv(Mth.floor(x), size), hz = Math.floorDiv(Mth.floor(z), size);
+        final int n = RiverGraphEdge.STEP_FLOATS;
+        int[] best = null;
+        double bestSq = Double.MAX_VALUE;
+        for (int rx = hx - LOWLAND_REACH; rx <= hx + LOWLAND_REACH; rx++) {
+            for (int rz = hz - LOWLAND_REACH; rz <= hz + LOWLAND_REACH; rz++) {
+                for (RiverGraphEdge edge : MainRivers.getRegion(rx, rz, generator, HydrologyManager.getDummyAccessor(), randomState)) {
+                    final float[] steps = edge.steps();
+                    if (steps == null) continue;
+                    for (int i = 0; i + n <= steps.length; i += n) {
+                        final double sx = steps[i], sz = steps[i + 1];
+                        final int drop = Math.round(steps[i + 2]), low = seaLevel - 1 + Math.round(steps[i + 3]);
+                        if (drop < FALL_MIN) continue;
+                        final double d = sq(sx - x, sz - z);
+                        if (d >= bestSq) continue;
+                        bestSq = d;
+
+                        best = new int[] { Mth.floor(sx), low + drop, Mth.floor(sz),
+                                Mth.floor(sx + steps[i + 4] * LOWLAND_FALL_BACK), low + 1,
+                                Mth.floor(sz + steps[i + 5] * LOWLAND_FALL_BACK) };
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private static int[] nearer(int[] a, int[] b, Vec3 pos) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return sq(a[0] - pos.x, a[2] - pos.z) <= sq(b[0] - pos.x, b[2] - pos.z) ? a : b;
     }
 
     private static double sq(double dx, double dz) {

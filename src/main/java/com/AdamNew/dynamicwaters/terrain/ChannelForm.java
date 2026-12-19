@@ -15,6 +15,13 @@ public final class ChannelForm {
 
     static final double PINCH_WIDTH = 0.09;
 
+    static final double GORGE_NARROW_FROM = 8.0;
+    static final double GORGE_NARROW_TO = 40.0;
+    static final double GORGE_NARROW_MIN = 0.6;
+
+    static final double WIDTH_SMOOTH = 2.0;
+    static final double WIDTH_SMOOTH_LEAST = 6.0;
+
     private ChannelForm() {
     }
 
@@ -35,11 +42,49 @@ public final class ChannelForm {
     }
 
     public static double slopeWidth(double slope) {
-        return Mth.clampedLerp(1.0 + SLOPE_WIDTH, 1.0 - SLOPE_WIDTH, slope / STEEP_SLOPE);
+        return Mth.lerp(Mth.clamp(slope / STEEP_SLOPE, 0.0, 1.0), 1.0 + SLOPE_WIDTH, 1.0 - SLOPE_WIDTH);
     }
 
     public static double pinchWidth(double pinch) {
         return 1.0 + PINCH_WIDTH * pinch;
+    }
+
+    public static double gorgeWidth(double gorge) {
+        if (gorge <= GORGE_NARROW_FROM) return 1.0;
+        return 1.0 - (1.0 - GORGE_NARROW_MIN)
+                * Math.min(1.0, (gorge - GORGE_NARROW_FROM) / (GORGE_NARROW_TO - GORGE_NARROW_FROM));
+    }
+
+    public static double[] widthForm(double[] xs, double[] zs, int[] ys, int[] terrainYs, double[] widths, int n) {
+        final double[] form = new double[Math.max(0, n)];
+        if (n <= 0) return form;
+        final double[] s = new double[n];
+        for (int i = 1; i < n; i++) s[i] = s[i - 1] + Math.sqrt((xs[i] - xs[i - 1]) * (xs[i] - xs[i - 1])
+                + (zs[i] - zs[i - 1]) * (zs[i] - zs[i - 1]));
+        final double[] gorge = new double[n];
+        for (int i = 0; i < n; i++) gorge[i] = gorgeWidth(terrainYs[i] - ys[i]);
+        for (int j = 0; j < n; j++) {
+            final double sigma = Math.max(WIDTH_SMOOTH_LEAST, WIDTH_SMOOTH * widths[j]);
+            final double reach = 2.5 * sigma, inv = 0.5 / (sigma * sigma);
+            int lo = j, hi = j;
+            while (lo > 0 && s[j] - s[lo - 1] <= reach) lo--;
+            while (hi < n - 1 && s[hi + 1] - s[j] <= reach) hi++;
+            double g = 0.0, gw = 0.0, rise = 0.0, run = 0.0;
+            for (int k = lo; k <= hi; k++) {
+                final double d = s[k] - s[j];
+                final double w = Math.exp(-d * d * inv);
+                g += w * gorge[k];
+                gw += w;
+                if (k < hi) {
+                    final double m = 0.5 * (s[k] + s[k + 1]) - s[j];
+                    final double ws = Math.exp(-m * m * inv);
+                    rise += ws * Math.max(0, ys[k + 1] - ys[k]);
+                    run += ws * (s[k + 1] - s[k]);
+                }
+            }
+            form[j] = g / gw * slopeWidth(run > 1.0E-6 ? rise / run : 0.0);
+        }
+        return form;
     }
 
     public static double bankRise(double d, double h, double reach, double talus) {

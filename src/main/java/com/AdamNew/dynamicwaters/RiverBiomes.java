@@ -29,13 +29,18 @@ public final class RiverBiomes {
                 frozen = holder;
             }
         }
+
         final List<Pair<Climate.ParameterPoint, Holder<Biome>>> own = new ArrayList<>();
-        if (river == null) {
-            for (Pair<Climate.ParameterPoint, Holder<Biome>> point : points) {
-                if (isRiver(point.getSecond())) own.add(point);
+        boolean laid = false;
+        for (Pair<Climate.ParameterPoint, Holder<Biome>> point : points) {
+            if (point.getSecond().is(net.minecraft.world.level.biome.Biomes.RIVER)) {
+                laid = true;
+                break;
             }
+            if (isRiver(point.getSecond())) own.add(point);
         }
-        return new RiverBiomes(river, frozen, List.copyOf(own));
+        if (laid || own.isEmpty()) return new RiverBiomes(river, frozen, List.of());
+        return new RiverBiomes(null, frozen, List.copyOf(own));
     }
 
     private static boolean isRiver(Holder<Biome> holder) {

@@ -69,7 +69,7 @@ public final class Platform {
         //?} forge {
         /*com.AdamNew.dynamicwaters.network.ModNetwork.CHANNEL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> player), payload);
         *///?} fabric {
-        /*net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, payload);
+        /*com.AdamNew.dynamicwaters.platform.fabric.FabricNetwork.send(player, payload);
         *///?}
     }
 

@@ -2,6 +2,7 @@ package com.AdamNew.dynamicwaters.item;
 
 import com.AdamNew.dynamicwaters.FlowZones;
 import com.AdamNew.dynamicwaters.block.FlowOverrideBlock;
+import com.AdamNew.dynamicwaters.platform.Nbt;
 import com.AdamNew.dynamicwaters.registry.ModBlocks;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -18,7 +19,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+//? if <26 {
 import net.minecraft.world.InteractionResultHolder;
+//?}
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -97,9 +100,21 @@ public class FlowWandItem extends Item {
         return InteractionResult.CONSUME;
     }
 
+    //? if >=26 {
+    /*@Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        return useInAir(level, player, player.getItemInHand(hand)) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+    }
+    *///?} else {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         final ItemStack stack = player.getItemInHand(hand);
+        return useInAir(level, player, stack) ? InteractionResultHolder.sidedSuccess(stack, level.isClientSide())
+                : InteractionResultHolder.pass(stack);
+    }
+    //?}
+
+    private boolean useInAir(Level level, Player player, ItemStack stack) {
         if (!player.isShiftKeyDown() && player.getLookAngle().y > SKY_LOOK
                 && target(level, player).getType() == HitResult.Type.MISS) {
             if (!level.isClientSide()) {
@@ -110,24 +125,23 @@ public class FlowWandItem extends Item {
                 chime(player, 0.8f + 0.12f * step);
                 player.getCooldowns().addCooldown(this, ZONE_CLICK_COOLDOWN);
             }
-            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+            return true;
         }
         if (!isZoneMode(stack)) {
-            if (!player.isShiftKeyDown() || target(level, player).getType() != HitResult.Type.MISS)
-                return InteractionResultHolder.pass(stack);
+            if (!player.isShiftKeyDown() || target(level, player).getType() != HitResult.Type.MISS) return false;
             if (!level.isClientSide()) {
                 setZoneMode(stack, true);
                 player.displayClientMessage(Component.translatable("message.dynamicwaters.flow_wand.mode.zone"), true);
                 chime(player, 1.2f);
                 player.getCooldowns().addCooldown(this, ZONE_CLICK_COOLDOWN);
             }
-            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+            return true;
         }
         if (!level.isClientSide()) {
             zoneClick((ServerLevel) level, player, stack);
             player.getCooldowns().addCooldown(this, ZONE_CLICK_COOLDOWN);
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        return true;
     }
 
     private static void zoneClick(ServerLevel level, Player player, ItemStack stack) {
@@ -288,7 +302,7 @@ public class FlowWandItem extends Item {
 
     public static int speedStep(ItemStack stack) {
         final CompoundTag tag = data(stack);
-        final int step = tag.contains(SPEED) ? tag.getInt(SPEED) : FlowOverrideBlock.DEFAULT_SPEED;
+        final int step = tag.contains(SPEED) ? Nbt.getInt(tag, SPEED) : FlowOverrideBlock.DEFAULT_SPEED;
         return step >= 0 && step < FlowOverrideBlock.SPEEDS.length ? step : FlowOverrideBlock.DEFAULT_SPEED;
     }
 
@@ -304,8 +318,8 @@ public class FlowWandItem extends Item {
 
     public static BlockPos corner(ItemStack stack, Level level, boolean second) {
         final CompoundTag tag = data(stack);
-        final int[] p = tag.getIntArray(second ? CORNER_B : CORNER_A);
-        if (p.length != 3 || !level.dimension().location().toString().equals(tag.getString(CORNER_DIM)))
+        final int[] p = Nbt.intArray(tag, second ? CORNER_B : CORNER_A);
+        if (p.length != 3 || !level.dimension().location().toString().equals(Nbt.string(tag, CORNER_DIM)))
             return null;
         return new BlockPos(p[0], p[1], p[2]);
     }
@@ -340,7 +354,15 @@ public class FlowWandItem extends Item {
     }
 
     private static void chime(Player player, float pitch) {
+        //? if >=26 {
+        /*if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                    net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.AMETHYST_BLOCK_CHIME),
+                    SoundSource.PLAYERS, sp.getX(), sp.getY(), sp.getZ(), 0.6f, pitch, sp.getRandom().nextLong()));
+        }
+        *///?} else {
         player.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6f, pitch);
+        //?}
     }
 
     @Override
@@ -362,27 +384,46 @@ public class FlowWandItem extends Item {
     public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
         return slotChanged || !ItemStack.isSameItem(oldStack, newStack);
     }
-    //?} else {
+    //?} else if >=1.20.5 {
     /*@Override
     public boolean allowComponentsUpdateAnimation(net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand,
+            ItemStack oldStack, ItemStack newStack) {
+        return false;
+    }
+    *///?} else {
+    /*@Override
+    public boolean allowNbtUpdateAnimation(net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand,
             ItemStack oldStack, ItemStack newStack) {
         return false;
     }
     *///?}
 
     @Override
-    //? if >=1.20.5 {
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context,
+    //? if >=26 {
+    /*public void appendHoverText(ItemStack stack, Item.TooltipContext context,
+            net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltip,
+            TooltipFlag flag) {
+    *///?} else if >=1.20.5 {
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
     //?} else {
-    /*public void appendHoverText(ItemStack stack, Level level,
+    /*public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
     *///?}
-            List<Component> tooltip, TooltipFlag flag) {
         final String[] lines = isZoneMode(stack)
                 ? new String[] {"zone1", "zone2", "zone3", "to_column"}
                 : new String[] {"tooltip1", "tooltip2", "to_zone"};
         for (String line : lines)
-            tooltip.add(Component.translatable("item.dynamicwaters.flow_wand." + line).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("item.dynamicwaters.flow_wand.speed",
+            tooltipLine(tooltip, Component.translatable("item.dynamicwaters.flow_wand." + line).withStyle(ChatFormatting.GRAY));
+        tooltipLine(tooltip, Component.translatable("item.dynamicwaters.flow_wand.speed",
                 FlowOverrideBlock.speedText(FlowOverrideBlock.pace(speedStep(stack)))).withStyle(ChatFormatting.GRAY));
     }
+
+    //? if >=26 {
+    /*private static void tooltipLine(java.util.function.Consumer<Component> tooltip, Component line) {
+        tooltip.accept(line);
+    }
+    *///?} else {
+    private static void tooltipLine(List<Component> tooltip, Component line) {
+        tooltip.add(line);
+    }
+    //?}
 }

@@ -10,8 +10,10 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+//? if <26 {
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+//?}
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
@@ -74,7 +76,11 @@ public final class FlowZoneClient {
         FlowZones.clearClient();
     }
 
+    //? if >=26 {
+    /*public static void render(net.minecraft.client.renderer.SubmitNodeCollector out, PoseStack poseStack, Vec3 camera) {
+    *///?} else {
     public static void render(com.mojang.blaze3d.vertex.PoseStack.Pose pose, Vec3 camera) {
+    //?}
         final Minecraft mc = Minecraft.getInstance();
         final LocalPlayer player = mc.player;
         final ClientLevel level = mc.level;
@@ -84,8 +90,17 @@ public final class FlowZoneClient {
         final boolean marking = FlowWandItem.isZoneMode(wand) && FlowWandItem.corner(wand, level, false) != null;
         if (FlowZones.clientZones().isEmpty() && !marking) return;
 
+        //? if >=26 {
+        /*        out.submitCustomGeometry(poseStack, net.minecraft.client.renderer.rendertype.RenderTypes.lines(),
+                (pose, buffer) -> drawAll(new Drawing(level, pose, buffer, camera), player, level, wand, marking));
+        *///?} else {
         final MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        final Drawing d = new Drawing(level, pose, buffers.getBuffer(RenderType.lines()), camera);
+        drawAll(new Drawing(level, pose, buffers.getBuffer(RenderType.lines()), camera), player, level, wand, marking);
+        buffers.endBatch(RenderType.lines());
+        //?}
+    }
+
+    private static void drawAll(Drawing d, LocalPlayer player, ClientLevel level, ItemStack wand, boolean marking) {
         for (FlowZones.Zone zone : FlowZones.clientZones()) {
             if (d.far(zone.minX(), zone.minZ(), zone.maxX(), zone.maxZ())) continue;
             final int colour = zone.direction() == FlowZones.STILL ? STANDING : FLOWING;
@@ -93,7 +108,6 @@ public final class FlowZoneClient {
             d.arrows(zone.minX(), zone.minZ(), zone.maxX(), zone.maxZ(), zone.minY(), zone.maxY(), zone.direction(), colour);
         }
         if (marking) drawMarking(d, player, level, wand);
-        buffers.endBatch(RenderType.lines());
     }
 
     private static void drawMarking(Drawing d, LocalPlayer player, ClientLevel level, ItemStack wand) {
@@ -152,7 +166,13 @@ public final class FlowZoneClient {
             final float dx = (float) (x2 - x1), dy = (float) (y2 - y1), dz = (float) (z2 - z1);
             final float len = Mth.sqrt(dx * dx + dy * dy + dz * dz);
             if (len < 1.0E-4F) return;
-            //? if >=1.20.5 {
+            //? if >=26 {
+            /*            final float width = Minecraft.getInstance().gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth;
+            out.addVertex(pose, (float) (x1 - cam.x), (float) (y1 - cam.y), (float) (z1 - cam.z))
+                    .setColor(colour).setNormal(pose, dx / len, dy / len, dz / len).setLineWidth(width);
+            out.addVertex(pose, (float) (x2 - cam.x), (float) (y2 - cam.y), (float) (z2 - cam.z))
+                    .setColor(colour).setNormal(pose, dx / len, dy / len, dz / len).setLineWidth(width);
+            *///?} else if >=1.20.5 {
             out.addVertex(pose, (float) (x1 - cam.x), (float) (y1 - cam.y), (float) (z1 - cam.z))
                     .setColor(colour).setNormal(pose, dx / len, dy / len, dz / len);
             out.addVertex(pose, (float) (x2 - cam.x), (float) (y2 - cam.y), (float) (z2 - cam.z))

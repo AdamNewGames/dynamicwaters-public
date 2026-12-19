@@ -83,7 +83,7 @@ public class IceFloe extends Entity {
     }
 
     public static boolean cold(Level level, BlockPos pos) {
-        return level.getBiome(pos).value().coldEnoughToSnow(pos) || com.AdamNew.dynamicwaters.SeasonsCompat.iceSeasonAt(level, pos);
+        return com.AdamNew.dynamicwaters.platform.Compat.coldEnoughToSnow(level.getBiome(pos).value(), pos) || com.AdamNew.dynamicwaters.SeasonsCompat.iceSeasonAt(level, pos);
     }
 
     public static float randomSize(RandomSource random) {
@@ -279,6 +279,31 @@ public class IceFloe extends Entity {
         return false;
     }
 
+    //? if >=26 {
+    /*@Override
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel level, DamageSource source, float amount) {
+        if (isInvulnerableToBase(source)) return false;
+        if (!isRemoved()) breakUp();
+        return true;
+    }
+
+    @Override
+    public boolean hurtClient(DamageSource source) {
+        return true;
+    }
+
+    @Override
+    protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput tag) {
+        age = tag.getIntOr("Age", 0);
+        setSize(tag.getFloatOr("Size", size()));
+    }
+
+    @Override
+    protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput tag) {
+        tag.putInt("Age", age);
+        tag.putFloat("Size", size());
+    }
+    *///?} else {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (isInvulnerableTo(source)) return false;
@@ -297,4 +322,5 @@ public class IceFloe extends Entity {
         tag.putInt("Age", age);
         tag.putFloat("Size", size());
     }
+    //?}
 }

@@ -16,5 +16,10 @@ public class ModEntities {
                     .clientTrackingRange(8)
                     .updateInterval(3)
                     .noSave()
+                    //? if >=26 {
+                    /*.build(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE,
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dynamicwaters", "ice_floe"))));
+                    *///?} else {
                     .build("ice_floe"));
+                    //?}
 }

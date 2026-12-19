@@ -38,6 +38,8 @@ public final class RiverFords {
         return FORD_REACH + 9.0 * FORD_RISE * (Math.max(1.0, HydrologyManager.riverScale().lowlandDepth()) - 1.0);
     }
 
+    static final double STEP_CLEAR = 24.0;
+
     static final int SEA_DEPTH = 6;
     static final double SEA_CLEAR = 8.0;
     static final int SEA_RAYS = 16;
@@ -105,6 +107,8 @@ public final class RiverFords {
             final double tx = dx / len, tz = dz / len;
             final long own = seed ^ (k + 1) * 0xBF58476D1CE4E5B9L;
             final double w = HydrologyManager.waterRadiusAt(edge, p[0], p[1]);
+            if (w > RiverRiffles.WIDEST) continue;
+            if (nearStep(edge, p[0], p[1], slopes + w + STEP_CLEAR)) continue;
             if (nearSea(p[0], p[1], w)) {
                 if (LAB) com.mojang.logging.LogUtils.getLogger().info("Dynamic Waters lab: ford by the sea at {} {}",
                         Math.round(p[0]), Math.round(p[1]));
@@ -124,7 +128,17 @@ public final class RiverFords {
         return known;
     }
 
-    private static boolean nearSea(double x, double z, double w) {
+    static boolean nearStep(RiverGraphEdge edge, double x, double z, double reach) {
+        final float[] s = edge.steps();
+        if (s == null) return false;
+        for (int i = 0; i + RiverGraphEdge.STEP_FLOATS <= s.length; i += RiverGraphEdge.STEP_FLOATS) {
+            final double dx = s[i] - x, dz = s[i + 1] - z;
+            if (dx * dx + dz * dz < reach * reach) return true;
+        }
+        return false;
+    }
+
+    static boolean nearSea(double x, double z, double w) {
         final net.minecraft.world.level.chunk.ChunkGenerator generator = HydrologyManager.getGlobalGenerator();
         final net.minecraft.world.level.levelgen.RandomState random = HydrologyManager.getGlobalRandomState();
         if (generator == null || random == null) return false;
@@ -201,7 +215,7 @@ public final class RiverFords {
     public static void decorated(WorldGenLevel level, ChunkAccess chunk) {
         if (!Config.RIVER_FORDS.get() || !Config.dynamicNormalRivers() || !HydrologyManager.riversIn(level.getLevel())) return;
         final ChunkPos pos = chunk.getPos();
-        final int water = level.getSeaLevel() - 1;
+        final int seaLevel = level.getSeaLevel();
         final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 
         final int minX = pos.getMinBlockX() - 16, maxX = pos.getMaxBlockX() + 16;
@@ -213,6 +227,7 @@ public final class RiverFords {
         edges.addAll(MainRivers.riversAt(maxX, maxZ));
         for (RiverGraphEdge edge : edges) {
             for (Ford f : fordsOf(edge)) {
+                final int water = HydrologyManager.edgeWaterY(edge, f.x(), f.z(), seaLevel);
                 mend(level, f, water, minX, maxX, minZ, maxZ, at);
                 final Snag s = f.snag();
                 if (s == null || s.x() >> 4 != pos.x || s.z() >> 4 != pos.z) continue;
@@ -312,7 +327,7 @@ public final class RiverFords {
         return state.getFluidState().is(FluidTags.WATER);
     }
 
-    private static int inflows(RiverGraphEdge edge) {
+    static int inflows(RiverGraphEdge edge) {
         int n = 0;
         for (RiverGraphEdge e : MainRivers.riversAt(edge.source().x(), edge.source().y())) {
             if (e.drainEdge() == edge) n++;
@@ -333,7 +348,7 @@ public final class RiverFords {
         return new double[] {s[2 * n - 2], s[2 * n - 1]};
     }
 
-    private static double draw(long seed, int k) {
+    static double draw(long seed, int k) {
         long v = seed + k * 0xD1B54A32D192ED03L;
         v ^= v >>> 33;
         v *= 0xFF51AFD7ED558CCDL;

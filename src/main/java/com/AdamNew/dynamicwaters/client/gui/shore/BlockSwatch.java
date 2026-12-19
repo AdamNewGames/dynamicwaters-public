@@ -3,9 +3,11 @@ package com.AdamNew.dynamicwaters.client.gui.shore;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26 {
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
+//?}
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -34,6 +36,7 @@ final class BlockSwatch {
     private static List<Block> dressable;
     private static List<Block> plantable;
     private static List<Block> leaves;
+    private static List<Block> hanging;
 
     private static final String[] WATER_PLANTS = {
             "minecraft:seagrass", "minecraft:tall_seagrass", "minecraft:kelp", "minecraft:sea_pickle",
@@ -75,12 +78,17 @@ final class BlockSwatch {
             return;
         }
         for (Face f : faces) {
+            //? if >=26 {
+            /*g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, f.sprite(), x, y, size, size,
+                    f.tint() == -1 ? 0xFFFFFFFF : 0xFF000000 | f.tint());
+            *///?} else {
             if (f.tint() == -1) {
                 g.blit(x, y, 0, size, size, f.sprite());
             } else {
                 g.blit(x, y, 0, size, size, f.sprite(),
                         ((f.tint() >> 16) & 0xFF) / 255f, ((f.tint() >> 8) & 0xFF) / 255f, (f.tint() & 0xFF) / 255f, 1f);
             }
+            //?}
         }
     }
 
@@ -93,15 +101,40 @@ final class BlockSwatch {
             try {
                 final BlockState state = b.defaultBlockState();
                 final Minecraft mc = Minecraft.getInstance();
+                //? if >=26 {
+                /*                final net.minecraft.client.renderer.block.dispatch.BlockStateModel model =
+                        mc.getModelManager().getBlockStateModelSet().get(state);
+                final List<net.minecraft.client.renderer.block.dispatch.BlockStateModelPart> parts = new ArrayList<>();
+                model.collectParts(RandomSource.create(42L), parts);
+                final List<net.minecraft.client.resources.model.geometry.BakedQuad> quads = new ArrayList<>();
+                for (var part : parts) quads.addAll(part.getQuads(Direction.NORTH));
+                if (quads.isEmpty()) for (var part : parts) quads.addAll(part.getQuads(null));
+                for (var q : quads) {
+                    int tint = -1;
+                    if (q.materialInfo().isTinted()) {
+                        try {
+                            final net.minecraft.client.color.block.BlockTintSource source =
+                                    mc.getBlockColors().getTintSource(state, q.materialInfo().tintIndex());
+                            if (source != null) tint = source.color(state);
+                        } catch (Throwable t) {
+                            tint = net.minecraft.world.level.GrassColor.getDefaultColor();
+                        }
+                    }
+                    out.add(new Face(q.materialInfo().sprite(), tint));
+                    if (out.size() >= 3) break;
+                }
+                if (out.isEmpty()) out.add(new Face(model.particleMaterial().sprite(), -1));
+                *///?} else if neoforge {
                 final BakedModel model = mc.getBlockRenderer().getBlockModel(state);
-                //? neoforge {
                 final net.neoforged.neoforge.client.model.data.ModelData data = net.neoforged.neoforge.client.model.data.ModelData.EMPTY;
                 List<BakedQuad> quads = model.getQuads(state, Direction.NORTH, RandomSource.create(42L), data, null);
                 if (quads.isEmpty()) quads = model.getQuads(state, null, RandomSource.create(42L), data, null);
                 //?} else {
-                /*List<BakedQuad> quads = model.getQuads(state, Direction.NORTH, RandomSource.create(42L));
+                /*final BakedModel model = mc.getBlockRenderer().getBlockModel(state);
+                List<BakedQuad> quads = model.getQuads(state, Direction.NORTH, RandomSource.create(42L));
                 if (quads.isEmpty()) quads = model.getQuads(state, null, RandomSource.create(42L));
                 *///?}
+                //? if <26 {
                 for (BakedQuad q : quads) {
                     int tint = -1;
                     if (q.isTinted()) {
@@ -114,9 +147,10 @@ final class BlockSwatch {
                     out.add(new Face(q.getSprite(), tint));
                     if (out.size() >= 3) break;
                 }
-                //? neoforge {
+                //?}
+                //? if neoforge && <26 {
                 if (out.isEmpty()) out.add(new Face(model.getParticleIcon(data), -1));
-                //?} else {
+                //?} else if <26 {
                 /*if (out.isEmpty()) out.add(new Face(model.getParticleIcon(), -1));
                 *///?}
             } catch (Throwable t) {
@@ -135,7 +169,7 @@ final class BlockSwatch {
             if (item == Items.AIR || item instanceof GameMasterBlockItem) continue;
             final BlockState s = b.defaultBlockState();
             try {
-                if (s.hasBlockEntity() || !s.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) continue;
+                if (s.hasBlockEntity() || !com.AdamNew.dynamicwaters.platform.Compat.solidRender(s, EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) continue;
             } catch (Throwable t) {
                 continue;
             }
@@ -185,10 +219,25 @@ final class BlockSwatch {
         return out;
     }
 
+    static List<Block> hanging() {
+        if (hanging != null) return hanging;
+        final List<Block> out = new ArrayList<>();
+        for (Block b : BuiltInRegistries.BLOCK) {
+            if (b instanceof net.minecraft.world.level.block.VineBlock || b instanceof net.minecraft.world.level.block.MultifaceBlock
+                    || b instanceof net.minecraft.world.level.block.HangingRootsBlock
+                    || b instanceof net.minecraft.world.level.block.SporeBlossomBlock) {
+                out.add(b);
+            }
+        }
+        out.sort(Comparator.comparing(b -> b.getName().getString().toLowerCase()));
+        hanging = out;
+        return out;
+    }
+
     static void icon(GuiGraphics g, String id, int x, int y) {
         final Block b = block(id);
         if (b != null && b.asItem() != Items.AIR) {
-            com.AdamNew.dynamicwaters.client.gui.SafeItemIcon.render(g, new net.minecraft.world.item.ItemStack(b), x, y,
+            com.AdamNew.dynamicwaters.client.gui.SafeItemIcon.render(g, b, x, y,
                     () -> draw(g, id, x, y, 16));
         } else {
             draw(g, id, x, y, 16);

@@ -45,8 +45,10 @@ public class Config {
         public static final ModConfigSpec.BooleanValue DISABLE_TECTONIC_UNDERGROUND_RIVERS;
         public static final ModConfigSpec.BooleanValue DISTANT_HORIZONS_RIVERS;
         public static final ModConfigSpec.BooleanValue SHOW_MAIN_MENU_BUTTON;
+        public static final ModConfigSpec.IntValue CONFIG_SCREEN_SCALE;
         public static final ModConfigSpec.BooleanValue PRESET_QUESTION;
         public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> PRESETS_ASKED;
+        public static final ModConfigSpec.BooleanValue RIVER_QUESTIONS;
 
         public enum DensityLevel {
                 VERY_LOW, LOW, MEDIUM, HIGH, ULTRA, EXTREME, INSANE
@@ -72,6 +74,7 @@ public class Config {
 
         public enum RiverSplits {
                 OFF(0.0),
+                VERY_RARE(0.05),
                 RARE(0.1),
                 ENOUGH(0.2),
                 NORMAL(0.3),
@@ -80,6 +83,18 @@ public class Config {
                 public final double chance;
 
                 RiverSplits(double chance) {
+                        this.chance = chance;
+                }
+        }
+
+        public enum RiverShallows {
+                OFF(0.0),
+                RARE(0.15),
+                SOMETIMES(0.4);
+
+                public final double chance;
+
+                RiverShallows(double chance) {
                         this.chance = chance;
                 }
         }
@@ -111,14 +126,22 @@ public class Config {
         }
 
         public enum TunnelFrequency {
-                RARE(0.05),
-                NORMAL(0.15),
-                OFTEN(1.0);
+                RARE(0.05, 12, 12, 4),
+                NORMAL(0.15, 12, 12, 4),
+                COMMON(0.5, 6, 9, 3),
+                OFTEN(1.0, 4, 8, 3);
 
                 public final double chance;
 
-                TunnelFrequency(double chance) {
+                public final int gap;
+
+                public final int cover, cells;
+
+                TunnelFrequency(double chance, int gap, int cover, int cells) {
                         this.chance = chance;
+                        this.gap = gap;
+                        this.cover = cover;
+                        this.cells = cells;
                 }
         }
 
@@ -149,7 +172,7 @@ public class Config {
         }
 
         public enum MountainRiverSystems {
-                VERY_OFTEN(0.0), OFTEN(0.8), SOMETIMES(1.6), RARE(3.5), VERY_RARE(Double.MAX_VALUE);
+                VERY_OFTEN(0.0), OFTEN(1.2), SOMETIMES(2.0), RARE(4.0), VERY_RARE(Double.MAX_VALUE);
 
                 public final double minSize;
 
@@ -190,6 +213,48 @@ public class Config {
                 }
         }
 
+        public enum LowlandRiverStyle {
+                CLASSIC, REALISTIC
+        }
+
+        public enum LowlandRiverClimb {
+                VERY_LOW(25.0), LOW(45.0), NORMAL(67.0), HIGH(100.0), VERY_HIGH(140.0);
+
+                public final double rise;
+
+                LowlandRiverClimb(double rise) {
+                        this.rise = rise;
+                }
+        }
+
+        public enum RiverBraids {
+                OFF(0.0), RARE(1.0 / 2000.0), SOMETIMES(1.0 / 700.0);
+
+                public final double chance;
+
+                RiverBraids(double chance) {
+                        this.chance = chance;
+                }
+        }
+
+        public enum LongRivers {
+                OFF(0.0), RARE(0.6), SOMETIMES(1.0);
+
+                public final double chance;
+
+                LongRivers(double chance) {
+                        this.chance = chance;
+                }
+        }
+
+        public enum LongRiverShapes {
+                OFF, RARE, SOMETIMES
+        }
+
+        public enum LowlandRiverLevels {
+                SEA, TERRACED
+        }
+
         public enum WaterfallLevel {
                 CLIFFS,
 
@@ -198,6 +263,14 @@ public class Config {
                 NORMAL,
 
                 MANY
+        }
+
+        public enum TallFalls {
+                NEVER,
+
+                RARE,
+
+                COMMON
         }
 
         public enum NormalRiverMode {
@@ -224,6 +297,14 @@ public class Config {
         public static final ModConfigSpec.DoubleValue LOWLAND_RIVER_WIDTH;
         public static final ModConfigSpec.DoubleValue LOWLAND_RIVER_DEPTH;
         public static final ModConfigSpec.EnumValue<LowlandRiverLength> LOWLAND_RIVER_LENGTH;
+        public static final ModConfigSpec.EnumValue<LowlandRiverStyle> LOWLAND_RIVER_STYLE;
+        public static final ModConfigSpec.EnumValue<LowlandRiverClimb> LOWLAND_RIVER_CLIMB;
+        public static final ModConfigSpec.EnumValue<LongRivers> LONG_RIVERS;
+        public static final ModConfigSpec.EnumValue<LongRiverShapes> LONG_RIVER_SHAPES;
+        public static final ModConfigSpec.EnumValue<RiverBraids> RIVER_BRAIDS;
+        public static final ModConfigSpec.EnumValue<LowlandRiverLevels> LOWLAND_RIVER_LEVELS;
+        public static final ModConfigSpec.IntValue LOWLAND_RIVER_GORGES;
+        public static final ModConfigSpec.IntValue LOWLAND_RIVER_RAPIDS;
         public static final ModConfigSpec.EnumValue<LowlandValley> LOWLAND_RIVER_VALLEY;
         public static final ModConfigSpec.EnumValue<LowlandCutBy> LOWLAND_CUT_BY;
         public static final ModConfigSpec.DoubleValue LOWLAND_VALLEY_BELOW;
@@ -238,6 +319,7 @@ public class Config {
         public static final ModConfigSpec.EnumValue<MountainRiversInland> MOUNTAIN_RIVERS_INLAND;
         public static final ModConfigSpec.EnumValue<RiverSplits> RIVER_SPLITS;
         public static final ModConfigSpec.BooleanValue OXBOW_LAKES;
+        public static final ModConfigSpec.BooleanValue LOWLAND_HEAD_LAKES;
         public static final ModConfigSpec.EnumValue<FallenLogs> RIVER_FALLEN_LOGS;
         public static final ModConfigSpec.EnumValue<DensityLevel> NORMAL_RIVER_DENSITY;
         public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> BIOME_WATER_CHANCE;
@@ -248,8 +330,11 @@ public class Config {
         public static final ModConfigSpec.IntValue MOUNTAIN_TUNNEL_HEIGHT;
         public static final ModConfigSpec.IntValue MOUNTAIN_TUNNEL_LEDGE;
         public static final ModConfigSpec.EnumValue<WaterfallLevel> MOUNTAIN_RIVER_WATERFALLS;
+        public static final ModConfigSpec.EnumValue<TallFalls> MOUNTAIN_TALL_FALLS;
+        public static final ModConfigSpec.IntValue MOUNTAIN_TALL_FALL_MAX;
         public static final ModConfigSpec.BooleanValue WATERFALL_CAVES;
         public static final ModConfigSpec.EnumValue<RiverSplits> MOUNTAIN_RIVER_ISLANDS;
+        public static final ModConfigSpec.BooleanValue MOUNTAIN_RIVER_SHELF;
         public static final ModConfigSpec.EnumValue<MountainRiverIce> MOUNTAIN_RIVER_ICE;
         public static final ModConfigSpec.EnumValue<IceFloes> RIVER_ICE_FLOES;
         public static final ModConfigSpec.BooleanValue SEASONAL_ICE_FLOES;
@@ -260,12 +345,19 @@ public class Config {
         public static final ModConfigSpec.BooleanValue RIVER_BOULDERS;
         public static final ModConfigSpec.BooleanValue RIVER_ARCHES;
         public static final ModConfigSpec.BooleanValue RIVER_FORDS;
+        public static final ModConfigSpec.EnumValue<RiverShallows> RIVER_SHALLOWS;
         public static final ModConfigSpec.BooleanValue RIVER_BEACHES;
         public static final ModConfigSpec.BooleanValue RIVERBANK_PLANTS;
         public static final ModConfigSpec.DoubleValue RIVERBANK_PLANT_DENSITY;
         public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> RIVERBANK_PLANT_MIXES;
         public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> RIVERBANK_BUSH_LEAVES;
         public static final ModConfigSpec.BooleanValue RIVERBANK_OWN_PLANTS;
+        public static final ModConfigSpec.BooleanValue WATERFALL_SPRAY_ZONE;
+        public static final ModConfigSpec.DoubleValue WATERFALL_SPRAY_REACH;
+        public static final ModConfigSpec.DoubleValue WATERFALL_SPRAY_DENSITY;
+        public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> WATERFALL_SPRAY_GROUND;
+        public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> WATERFALL_SPRAY_PLANTS;
+        public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> WATERFALL_SPRAY_WALLS;
         public static final ModConfigSpec.EnumValue<RaggedShores> RAGGED_SHORES;
         public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> GRAVEL_BAR_BIOMES;
 
@@ -418,6 +510,9 @@ public class Config {
                                 .define("customMainMenuPanorama", true);
                 SHOW_MAIN_MENU_BUTTON = BUILDER.comment("Show the Dynamic Waters 'D' button on the main menu.")
                                 .define("showMainMenuButton", true);
+                CONFIG_SCREEN_SCALE = BUILDER.comment("Size of this mod's own settings screens, as a GUI scale (1, 2, 3...), whatever the game's is.\n"
+                                                + "0 = chosen to fit the window. The - and + in the settings screen's corner change it.")
+                                .defineInRange("configScreenScale", 0, 0, 16);
                 BUILDER.pop();
 
                 BUILDER.comment("How rivers and lakes are generated. Changes apply to newly generated chunks only.")
@@ -496,6 +591,67 @@ public class Config {
                                                 + "longer to plan. WARNING: NEW WORLDS ONLY, as lowlandRiverWidth: a world keeps the length\n"
                                                 + "it was created with.")
                                 .defineEnum("lowlandRiverLength", LowlandRiverLength.NORMAL);
+                LOWLAND_RIVER_STYLE = BUILDER
+                                .comment("How the lowland rivers are laid out. REALISTIC = they find their way over low ground and\n"
+                                                + "end at the foot of the mountains, where the mountain rivers take over (default).\n"
+                                                + "CLASSIC = as before: straight on inland, cutting through hills and mountains alike.\n"
+                                                + "WARNING: NEW WORLDS ONLY, as lowlandRiverWidth: a world keeps the style it was created with.")
+                                .defineEnum("lowlandRiverStyle", LowlandRiverStyle.REALISTIC);
+                LOWLAND_RIVER_CLIMB = BUILDER
+                                .comment("With lowlandRiverStyle REALISTIC: how high over the sea the lowland rivers run up into the\n"
+                                                + "hills before they end and the mountain rivers take over. Higher = longer lowland rivers, up\n"
+                                                + "the valleys into the hills in deeper valleys, and shorter mountain rivers; lower = shorter\n"
+                                                + "lowland rivers and longer, wider mountain rivers coming down to them. VERY_LOW = 25 blocks over\n"
+                                                + "the sea, LOW = 45, NORMAL = 67 (default), HIGH = 100, VERY_HIGH = 140. (lowlandRiverLength\n"
+                                                + "HUGE lets a river run as far as this lets it.)\n"
+                                                + "WARNING: NEW WORLDS ONLY, as lowlandRiverWidth: a world keeps the height it was created with.")
+                                .defineEnum("lowlandRiverClimb", LowlandRiverClimb.NORMAL);
+                RIVER_BRAIDS = BUILDER
+                                .comment("Braided rivers: now and then, where the ground is flat and open, a lowland river spreads out\n"
+                                                + "over 150 to 300 blocks into a broad gravel bed and runs through it in several shallow channels\n"
+                                                + "that part and meet again. With lowlandRiverStyle REALISTIC only.\n"
+                                                + "OFF = none, RARE (default), SOMETIMES.\n"
+                                                + "WARNING: NEW WORLDS ONLY, as lowlandRiverWidth: a world keeps what it was created with.")
+                                .defineEnum("riverBraids", RiverBraids.RARE);
+                LONG_RIVERS = BUILDER
+                                .comment("Long rivers: now and then a lowland river thousands of blocks long, from deep inland along the\n"
+                                                + "valleys and round the mountains to a sea far off, with the other rivers running into it.\n"
+                                                + "With lowlandRiverStyle REALISTIC only.\n"
+                                                + "OFF = none, RARE = at most one to a square of 8000 blocks, in some of them (default),\n"
+                                                + "SOMETIMES = in every such square where the land has room for one.\n"
+                                                + "WARNING: NEW WORLDS ONLY, as lowlandRiverWidth: a world keeps what it was created with.")
+                                .defineEnum("longRivers", LongRivers.RARE);
+                LONG_RIVER_SHAPES = BUILDER
+                                .comment("What a long river's course is like (longRivers). Meanders that wander over the valley, calm\n"
+                                                + "reaches between them, and where the land stands high over the water canyons with sudden\n"
+                                                + "turns, double loops and horseshoe bends round a headland of rock.\n"
+                                                + "OFF = only its valley's own bends, RARE = mostly calm, a loop now and then,\n"
+                                                + "SOMETIMES = meanders along much of it and a loop or two where the land allows (default).\n"
+                                                + "WARNING: NEW WORLDS ONLY, as lowlandRiverWidth: a world keeps what it was created with.")
+                                .defineEnum("longRiverShapes", LongRiverShapes.SOMETIMES);
+                LOWLAND_RIVER_LEVELS = BUILDER
+                                .comment("At what height the lowland rivers' water lies.\n"
+                                                + "TERRACED = at the height of the ground the river runs over: on a plateau at the plateau's\n"
+                                                + "level, coming down to lower ground in a waterfall (or rapids, where the drop is small) at\n"
+                                                + "its edge. Now and then a fall has worn its way back into the plateau, a short gorge: see\n"
+                                                + "lowlandRiverGorges (default).\n"
+                                                + "SEA = at the sea's level everywhere: higher ground is cut down to it, in a valley or a gorge.\n"
+                                                + "WARNING: NEW WORLDS ONLY, as lowlandRiverWidth: a world keeps the levels it was created with.")
+                                .defineEnum("lowlandRiverLevels", LowlandRiverLevels.TERRACED);
+                LOWLAND_RIVER_GORGES = BUILDER
+                                .comment("With lowlandRiverLevels TERRACED: how often a lowland river runs in a gorge, in percent. The\n"
+                                                + "chance that a waterfall has worn its way back into the plateau above it, a canyon 60 to 220\n"
+                                                + "blocks long with the fall at its head; and the share of the places where a river lies deep in\n"
+                                                + "the land that are a gorge, not a wide valley. Never a tall one: only where the ground over the\n"
+                                                + "water is no more than 36 blocks high. 0 = never.\n"
+                                                + "WARNING: NEW WORLDS ONLY, as lowlandRiverWidth.")
+                                .defineInRange("lowlandRiverGorges", 50, 0, 100);
+                LOWLAND_RIVER_RAPIDS = BUILDER
+                                .comment("With lowlandRiverLevels TERRACED: the chance, in percent, that a river comes down from one\n"
+                                                + "level to the next in rapids - a block at a time, a step every few blocks, cut into the\n"
+                                                + "plateau's edge - instead of one waterfall. Only drops up to 12 blocks. 0 = always falls.\n"
+                                                + "WARNING: NEW WORLDS ONLY, as lowlandRiverWidth.")
+                                .defineInRange("lowlandRiverRapids", 45, 0, 100);
                 LOWLAND_RIVER_VALLEY = BUILDER
                                 .comment("How a lowland river is cut into higher ground.\n"
                                                 + "GORGE = steep banks, and a gorge's walls where the ground is high.\n"
@@ -544,8 +700,9 @@ public class Config {
                                 .comment("How often a lowland river divides for a stretch: its water runs in two or three arms round\n"
                                                 + "low islands, then comes together again. Mountain rivers never do. On open grassland it does\n"
                                                 + "more often, round gravel bars (with riverBeaches on).\n"
-                                                + "OFF = never. RARE = here and there. ENOUGH = on one stretch in five (default).\n"
-                                                + "NORMAL = on many a stretch. OFTEN = on more stretches than not. New chunks only.")
+                                                + "OFF = never. VERY_RARE = on one stretch in twenty. RARE = here and there, one in ten.\n"
+                                                + "ENOUGH = on one stretch in five (default). NORMAL = on many a stretch. OFTEN = on more\n"
+                                                + "stretches than not. New chunks only.")
                                 .defineEnum("riverSplits", RiverSplits.ENOUGH);
                 RIVER_FALLEN_LOGS = BUILDER
                                 .comment("How often a fallen trunk lies over the water, of the wood of the trees around it: between a\n"
@@ -557,6 +714,14 @@ public class Config {
                                                 + "water on the outside of a bend, a strip of land from the river, its reeds and lily pads.\n"
                                                 + "Only on low, flat land. New chunks only.")
                                 .define("oxbowLakes", true);
+                LOWLAND_HEAD_LAKES = BUILDER
+                                .comment("A big lake where a lowland river begins with no mountain river running into it: the river\n"
+                                                + "flows out of it through a narrowing bay, instead of starting out of nothing. Its shore and\n"
+                                                + "banks are dressed like a river's (riverBeaches), with no trees on the beach. Now and then\n"
+                                                + "one where a mountain river does run in too, the stream feeding the lake. Only on low ground,\n"
+                                                + "and kept clear of mountain rivers above its level, lakes and other rivers (smaller there, or none).\n"
+                                                + "WARNING: NEW WORLDS ONLY, as lowlandRiverWidth: a world keeps what it was created with.")
+                                .define("lowlandRiverHeadLakes", true);
                 ENABLE_watersheds = BUILDER
                                 .comment("Generate mountain rivers: rivers that follow the terrain's own drainage down from the mountains.\n"
                                                 + "Off = faster world generation.")
@@ -570,8 +735,8 @@ public class Config {
                                 .comment("How often there is a mountain river at all: a river with every stream running into it, down to\n"
                                                 + "the sea, a lowland river or a lake. Rarer = fewer rivers, the small ones on their own going\n"
                                                 + "first; a river that is laid keeps all its branches (mountainRiverDensity sets those).\n"
-                                                + "VERY_OFTEN = every one, as before. OFTEN = about four in five (default). SOMETIMES = about\n"
-                                                + "three in four. RARE = about two in three. VERY_RARE = only the rivers that always stay: one\n"
+                                                + "VERY_OFTEN = every one. OFTEN = about three in five (default). SOMETIMES = about one in\n"
+                                                + "three. RARE = about one in seven. VERY_RARE = only the rivers that always stay: one\n"
                                                 + "crossing into the next 1024-block planning area, one out of or into a lake, and one over\n"
                                                 + "ground well under the sea's level, which its water fills. New chunks only.")
                                 .defineEnum("mountainRiverSystems", MountainRiverSystems.OFTEN);
@@ -615,7 +780,10 @@ public class Config {
                                 .defineEnum("mountainRiverReach", RiverReach.OFF);
                 MOUNTAIN_RIVER_TUNNELS = BUILDER
                                 .comment("Let mountain rivers go underground. A river coming down a slope may go into the hillside,\n"
-                                                + "run through the rock and come out further down; see the mountainTunnel options. Where one\n"
+                                                + "run through the rock and come out further down; see the mountainTunnel options. Under the\n"
+                                                + "ground it runs as a cave river: still pools and tall waterfalls between them, a winding passage\n"
+                                                + "opening into halls, glow lichen and dripstone on the rock, and where the rock over it is thin,\n"
+                                                + "a hole in the roof to the sky. Where one\n"
                                                 + "meets a lowland river (or the sea) far below the surface it descends gradually and joins it\n"
                                                 + "through a tunnel, instead of dropping in down a vertical shaft from the surface; and any\n"
                                                 + "stretch running deep under the ground gets a roof rather than an open canyon. A lowland river\n"
@@ -625,20 +793,23 @@ public class Config {
                                 .define("mountainRiverTunnels", false);
                 MOUNTAIN_TUNNEL_FREQUENCY = BUILDER
                                 .comment("How often a mountain river goes into a hillside, on slopes with room for a tunnel.\n"
-                                                + "OFTEN = wherever the ground has room for one. Only with mountainRiverTunnels on. New chunks only.")
+                                                + "RARE, NORMAL (default), COMMON = about twice as many as NORMAL, OFTEN = wherever the ground has\n"
+                                                + "room for one. Only with mountainRiverTunnels on. New chunks only.")
                                 .defineEnum("mountainTunnelFrequency", TunnelFrequency.NORMAL);
                 MOUNTAIN_TUNNEL_LENGTH = BUILDER
                                 .comment("Longest a mountain river runs level through the rock, in blocks, before its way in.\n"
-                                                + "The tunnel ends sooner where the ground lets it. Only with mountainRiverTunnels on. New chunks only.")
-                                .defineInRange("mountainTunnelLength", 256, 64, 640);
+                                                + "The tunnel ends sooner where the ground lets it, and is never longer than the river itself nor\n"
+                                                + "than its 1024-block planning area. Only with mountainRiverTunnels on. New chunks only.")
+                                .defineInRange("mountainTunnelLength", 256, 64, 1024);
                 MOUNTAIN_TUNNEL_DEPTH = BUILDER
                                 .comment("How far under its old level a mountain river goes in a tunnel, in blocks. Deeper = more rock\n"
                                                 + "over it and longer tunnels, on steeper ground. Only with mountainRiverTunnels on. New chunks only.")
-                                .defineInRange("mountainTunnelDepth", 32, 16, 64);
+                                .defineInRange("mountainTunnelDepth", 32, 16, 96);
                 MOUNTAIN_TUNNEL_HEIGHT = BUILDER
                                 .comment("Height of a mountain river tunnel's roof over the water, in blocks. A wide river's tunnel\n"
-                                                + "is taller than this. Only with mountainRiverTunnels on. New chunks only.")
-                                .defineInRange("mountainTunnelHeight", 8, 5, 24);
+                                                + "is taller than this, and now and then, away from its waterfalls, it opens into a hall a dozen\n"
+                                                + "blocks higher still. Only with mountainRiverTunnels on. New chunks only.")
+                                .defineInRange("mountainTunnelHeight", 12, 5, 24);
                 MOUNTAIN_TUNNEL_LEDGE = BUILDER
                                 .comment("Width of the dry ledge along each side of the water in a mountain river tunnel, in blocks.\n"
                                                 + "Only with mountainRiverTunnels on. New chunks only.")
@@ -653,6 +824,20 @@ public class Config {
                                                 + "MANY   = wherever the slope has room for one, every few blocks on a steep stream.\n"
                                                 + "New chunks only.")
                                 .defineEnum("mountainRiverWaterfalls", WaterfallLevel.NORMAL);
+                MOUNTAIN_TALL_FALLS = BUILDER
+                                .comment("Tall waterfalls on mountain rivers. Where a river comes down twenty blocks or more down\n"
+                                                + "steep ground, it falls once, from the top, into a gorge it has cut back into the mountain -\n"
+                                                + "as deep as the fall where it comes down, and shallower and shallower down the river.\n"
+                                                + "Only a river more than about 8 blocks wide; a narrower stream falls in tiers.\n"
+                                                + "NEVER  = none: a cliff falls in tiers of at most a dozen blocks.\n"
+                                                + "RARE   = now and then.\n"
+                                                + "COMMON = wherever a river comes down far enough down steep ground (default).\n"
+                                                + "New chunks only.")
+                                .defineEnum("mountainTallFalls", TallFalls.COMMON);
+                MOUNTAIN_TALL_FALL_MAX = BUILDER
+                                .comment("The highest a tall waterfall may be, in blocks - and so the deepest its gorge gets.\n"
+                                                + "Only with mountainTallFalls RARE or COMMON. New chunks only.")
+                                .defineInRange("mountainTallFallMax", 50, 20, 96);
                 WATERFALL_CAVES = BUILDER
                                 .comment("Now and then a hollow in the rock behind a tall waterfall: a ledge over the pool below it,\n"
                                                 + "reached through the falling water. New chunks only.")
@@ -660,9 +845,15 @@ public class Config {
                 MOUNTAIN_RIVER_ISLANDS = BUILDER
                                 .comment("How often a wide mountain river runs round a low island for a stretch, where it runs level\n"
                                                 + "and no waterfall is near. Only rivers about ten blocks wide and wider.\n"
-                                                + "OFF = never. RARE = here and there. ENOUGH = now and then (default). NORMAL = often.\n"
-                                                + "OFTEN = wherever there is room. New chunks only.")
+                                                + "OFF = never. VERY_RARE = seldom. RARE = here and there. ENOUGH = now and then (default).\n"
+                                                + "NORMAL = often. OFTEN = wherever there is room. New chunks only.")
                                 .defineEnum("mountainRiverIslands", RiverSplits.ENOUGH);
+                MOUNTAIN_RIVER_SHELF = BUILDER
+                                .comment("Give mountain rivers banks like the lowland rivers' where they run level: a strip of shore\n"
+                                                + "flush with the water (with riverBeaches on), then a shelf a block over the water one to\n"
+                                                + "three blocks wide, and the slope or the wall only behind it. Not down cascades, by\n"
+                                                + "waterfalls, in ravines or by a tunnel's mouth. New chunks only.")
+                                .define("mountainRiverShelf", true);
                 MOUNTAIN_RIVER_ICE = BUILDER
                                 .comment("How mountain rivers freeze in cold land. Lakes, the sea and the lowland rivers in their\n"
                                                 + "frozen river biome freeze either way.\n"
@@ -709,8 +900,16 @@ public class Config {
                 RIVER_FORDS = BUILDER
                                 .comment("Fords in the lowland rivers: now and then the river runs shallow across, a block deep,\n"
                                                 + "with round boulders across it and room for a boat between them, and often a log sunk on\n"
-                                                + "the bed beside them. Off unless turned on. New chunks only.")
+                                                + "the bed beside them. Only in rivers up to about 18 blocks wide. Off unless turned on. New\n"
+                                                + "chunks only.")
                                 .define("riverFords", false);
+                RIVER_SHALLOWS = BUILDER
+                                .comment("Shallows and pools in the lowland rivers: now and then a river runs a block or two deep over\n"
+                                                + "gravel and cobbles for a stretch, breaking into foam, and at a bend below it lies a deeper\n"
+                                                + "pool, deepest by the outside of the bend. Shallows only in rivers up to about 18 blocks\n"
+                                                + "wide; pools lie at sharp bends of any river by themselves too. OFF, RARE (default: about one shallow every 2000 blocks of\n"
+                                                + "river), SOMETIMES (about every 700). New chunks only.")
+                                .defineEnum("riverShallows", RiverShallows.RARE);
                 RIVER_BEACHES = BUILDER
                                 .comment("A strip of shore along the lowland rivers and round their islands: a block or two of ground at\n"
                                                 + "the water's level, and the bed just under it, by the biome: podzol and coarse dirt with cobbles\n"
@@ -764,6 +963,57 @@ public class Config {
                                                 + "riverbankPlantMixes names: another mod's biomes, and vanilla ones that mod adds plants to.\n"
                                                 + "Without other mods, nothing changes. New chunks only.")
                                 .define("riverbankOwnPlants", true);
+                WATERFALL_SPRAY_ZONE = BUILDER
+                                .comment("The ground a waterfall's spray keeps wet, round the foot of every waterfall of the rivers,\n"
+                                                + "lowland and mountain: moss and mossy stone on the rock and the earth, ferns on them, vines\n"
+                                                + "down the rock faces - thick at the fall, thinning out, further out the taller the fall.\n"
+                                                + "Edit what grows there in game (Waterfall spray) or below. New chunks only.")
+                                .define("waterfallSprayZone", true);
+                WATERFALL_SPRAY_REACH = BUILDER
+                                .comment("How far out a waterfall's spray zone reaches: 1.0 = default (4 to 16 blocks, by the fall's\n"
+                                                + "height), 2.0 = twice as far. New chunks only.")
+                                .defineInRange("waterfallSprayReach", 1.0, 0.25, 3.0);
+                WATERFALL_SPRAY_DENSITY = BUILDER
+                                .comment("How thickly a waterfall's spray zone is grown over: 1.0 = default, 0.5 = half as much,\n"
+                                                + "2.0 = twice as much (as far as there is room). New chunks only.")
+                                .defineInRange("waterfallSprayDensity", 1.0, 0.0, 2.0);
+                WATERFALL_SPRAY_GROUND = BUILDER
+                                .comment("What a waterfall's spray lays on the natural earth and stone round it, in spots, by the land:\n"
+                                                + "each entry \"<lands> -> <block> <weight>, <block> <weight>, ...\", lands as\n"
+                                                + "riverbankPlantMixes, the first that matches used. Any block, another mod's too; \"keep\" = the\n"
+                                                + "ground as it is, for its share. New chunks only.")
+                                .defineListAllowEmpty(java.util.Collections.singletonList("waterfallSprayGround"),
+                                                () -> java.util.List.of(
+                                                                "@desert @badlands @beach -> keep 1",
+                                                                "@cold -> keep 6, minecraft:mossy_cobblestone 3, minecraft:moss_block 1",
+                                                                "@lush -> minecraft:moss_block 6, minecraft:mossy_cobblestone 2, keep 2",
+                                                                "@dry -> keep 6, minecraft:mossy_cobblestone 2, minecraft:moss_block 2",
+                                                                "* -> minecraft:moss_block 4, minecraft:mossy_cobblestone 3, keep 3"),
+                                                o -> o instanceof String);
+                WATERFALL_SPRAY_PLANTS = BUILDER
+                                .comment("What grows on the ground in a waterfall's spray, by the land: entries as\n"
+                                                + "waterfallSprayGround, of plants; \"keep\" = none, for its share. New chunks only.")
+                                .defineListAllowEmpty(java.util.Collections.singletonList("waterfallSprayPlants"),
+                                                () -> java.util.List.of(
+                                                                "@desert @badlands @beach -> keep 1",
+                                                                "@cold -> minecraft:fern 5, minecraft:large_fern 2, minecraft:moss_carpet 1, "
+                                                                                + "minecraft:short_grass 2",
+                                                                "@lush -> minecraft:fern 5, minecraft:moss_carpet 4, minecraft:large_fern 3, "
+                                                                                + "minecraft:short_grass 2, minecraft:azalea 0.6, minecraft:flowering_azalea 0.3",
+                                                                "@dry -> minecraft:fern 4, minecraft:short_grass 4, minecraft:moss_carpet 2",
+                                                                "* -> minecraft:fern 6, minecraft:moss_carpet 4, minecraft:large_fern 3, "
+                                                                                + "minecraft:short_grass 2, minecraft:azalea 0.3"),
+                                                o -> o instanceof String);
+                WATERFALL_SPRAY_WALLS = BUILDER
+                                .comment("What hangs on the rock faces in a waterfall's spray, by the land: entries as\n"
+                                                + "waterfallSprayGround, of what grows on a block's side (vines in strands, glow lichen) or\n"
+                                                + "hangs under one (hanging roots); \"keep\" = nothing, for its share. New chunks only.")
+                                .defineListAllowEmpty(java.util.Collections.singletonList("waterfallSprayWalls"),
+                                                () -> java.util.List.of(
+                                                                "@desert @badlands @beach @cold -> keep 1",
+                                                                "@lush -> minecraft:vine 8, minecraft:glow_lichen 1",
+                                                                "* -> minecraft:vine 6, minecraft:glow_lichen 1, keep 2"),
+                                                o -> o instanceof String);
                 RAGGED_SHORES = BUILDER
                                 .comment("How often a lowland river's shore breaks up for a stretch into tufts of grass and earth with\n"
                                                 + "puddles and runnels of the river's water between them, in temperate land. Only with\n"
@@ -815,6 +1065,11 @@ public class Config {
                                 "The terrain mods already asked about (presetQuestion). Empty it to be asked again.")
                                 .defineListAllowEmpty(java.util.Collections.singletonList("presetsAsked"),
                                                 () -> java.util.List.of(), o -> o instanceof String);
+                RIVER_QUESTIONS = BUILDER.comment(
+                                "On the main menu, the first time the game starts with the mod: ask, with pictures, which lowland\n"
+                                                + "rivers (lowlandRiverStyle) and whether mountain rivers may go underground (mountainRiverTunnels).\n"
+                                                + "Answered or skipped, it turns itself off; set it back to true to be asked again.")
+                                .define("riverQuestions", true);
                 DISABLE_TECTONIC_UNDERGROUND_RIVERS = BUILDER.comment(
                                 "Automatically disable underground rivers from the Tectonic mod to improve performance and compatibility with Dynamic Waters.")
                                 .define("disableTectonicUndergroundRivers", true);
@@ -842,6 +1097,22 @@ public class Config {
                         return MOUNTAIN_RIVER_WATERFALLS.get();
                 } catch (IllegalStateException notLoadedYet) {
                         return WaterfallLevel.NORMAL;
+                }
+        }
+
+        public static TallFalls tallFalls() {
+                try {
+                        return MOUNTAIN_TALL_FALLS.get();
+                } catch (IllegalStateException notLoadedYet) {
+                        return TallFalls.COMMON;
+                }
+        }
+
+        public static int tallFallMax() {
+                try {
+                        return MOUNTAIN_TALL_FALL_MAX.get();
+                } catch (IllegalStateException notLoadedYet) {
+                        return 50;
                 }
         }
 
@@ -931,8 +1202,9 @@ public class Config {
                                                         double val = Double.parseDouble(split[1].trim());
                                                         if (key.startsWith("#")) {
                                                                 String tagName = key.substring(1);
-                                                                net.minecraft.resources.ResourceLocation resLoc = net.minecraft.resources.ResourceLocation
-                                                                                .parse(tagName);
+
+                                                                net.minecraft.resources.ResourceLocation resLoc = java.util.Objects.requireNonNull(
+                                                                                net.minecraft.resources.ResourceLocation.tryParse(tagName));
                                                                 net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> tag = net.minecraft.tags.TagKey
                                                                                 .create(net.minecraft.core.registries.Registries.ENTITY_TYPE,
                                                                                                 resLoc);
@@ -969,7 +1241,11 @@ public class Config {
 
                 for (java.util.Map.Entry<net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>>, Double> entry : parsedTagSpeeds
                                 .entrySet()) {
+                        //? if >=26 {
+                        /*if (entity.is(entry.getKey())) {
+                        *///?} else {
                         if (entity.getType().is(entry.getKey())) {
+                        //?}
                                 baseSpeed = entry.getValue();
                                 return applyWeatherBoost(baseSpeed, entity);
                         }
@@ -998,7 +1274,7 @@ public class Config {
                 if (here != null) {
                         if (!here) return baseSpeed;
                         if (rain <= 0.0F) rain = 1.0F;
-                } else if (rain <= 0.0F || level.getBiome(pos).value().getPrecipitationAt(pos)
+                } else if (rain <= 0.0F || com.AdamNew.dynamicwaters.platform.Compat.precipitationAt(level.getBiome(pos).value(), pos)
                                 != net.minecraft.world.level.biome.Biome.Precipitation.RAIN) {
                         return baseSpeed;
                 }

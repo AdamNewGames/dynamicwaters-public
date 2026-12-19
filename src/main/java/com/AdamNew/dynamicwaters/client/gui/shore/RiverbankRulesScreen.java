@@ -16,7 +16,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.BiomeTags;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.biome.Biome;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -27,7 +26,7 @@ import java.util.List;
 
 public final class RiverbankRulesScreen extends com.AdamNew.dynamicwaters.client.gui.DWScreen {
     private final Screen parent;
-    private boolean plantsTab;
+    private BankRuleList shown;
     private RuleList list;
     private Button editButton, deleteButton, upButton, downButton;
     private int select = -1;
@@ -37,24 +36,28 @@ public final class RiverbankRulesScreen extends com.AdamNew.dynamicwaters.client
     private List<List<Holder.Reference<Biome>>> usedIn = List.of();
 
     public RiverbankRulesScreen(Screen parent) {
-        this(parent, true);
+        this(parent, BankRuleList.PLANTS);
     }
 
-    RiverbankRulesScreen(Screen parent, boolean plantsTab) {
-        super(Component.translatable("dynamicwaters.gui.bankRules.title").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+    public static RiverbankRulesScreen spray(Screen parent) {
+        return new RiverbankRulesScreen(parent, BankRuleList.SPRAY_GROUND);
+    }
+
+    private RiverbankRulesScreen(Screen parent, BankRuleList shown) {
+        super(Component.translatable(shown.title()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         this.parent = parent;
-        this.plantsTab = plantsTab;
+        this.shown = shown;
         this.biomes = worldBiomes();
         load();
     }
 
-    private static ModConfigSpec.ConfigValue<List<? extends String>> value(boolean plants) {
-        return plants ? Config.RIVERBANK_PLANT_MIXES : Config.RIVERBANK_BUSH_LEAVES;
+    BankRuleList shown() {
+        return shown;
     }
 
     private void load() {
         final List<BankRuleDraft> out = new ArrayList<>();
-        for (String s : value(plantsTab).get()) out.add(BankRuleDraft.parse(s, plantsTab));
+        for (String s : shown.value().get()) out.add(BankRuleDraft.parse(s, shown.weighted()));
         rules = out;
         usedIn = usage(rules, biomes);
     }
@@ -62,9 +65,8 @@ public final class RiverbankRulesScreen extends com.AdamNew.dynamicwaters.client
     private void write() {
         final List<String> texts = new ArrayList<>();
         for (BankRuleDraft d : rules) texts.add(d.text());
-        final ModConfigSpec.ConfigValue<List<? extends String>> v = value(plantsTab);
-        v.set(texts);
-        v.save();
+        final ModConfigSpec.ConfigValue<List<? extends String>> v = shown.value();
+        com.AdamNew.dynamicwaters.client.gui.ConfigWriter.set(v, texts);
         usedIn = usage(rules, biomes);
     }
 
@@ -84,9 +86,9 @@ public final class RiverbankRulesScreen extends com.AdamNew.dynamicwaters.client
         return rules;
     }
 
-    private static List<String> defaults(boolean plants) {
+    private static List<String> defaults(BankRuleList list) {
         try {
-            final Object raw = Config.SPEC.getSpec().get(value(plants).getPath());
+            final Object raw = Config.SPEC.getSpec().get(list.value().getPath());
             if (raw instanceof ModConfigSpec.ValueSpec vs && vs.getDefault() instanceof List<?> l) {
                 final List<String> out = new ArrayList<>();
                 for (Object o : l) out.add(String.valueOf(o));
@@ -135,17 +137,16 @@ public final class RiverbankRulesScreen extends com.AdamNew.dynamicwaters.client
     protected void init() {
         final int cx = this.width / 2;
 
-        final int tabW = Math.min(170, (this.width - 24) / 2);
-        final Button plantsB = addRenderableWidget(Button.builder(tabLabel(true), b -> switchTo(true))
-                .bounds(cx - tabW - 2, 32, tabW, 18)
-                .tooltip(Tooltip.create(Component.translatable("dynamicwaters.gui.bankRules.tab.plants.tooltip")))
-                .build());
-        final Button leavesB = addRenderableWidget(Button.builder(tabLabel(false), b -> switchTo(false))
-                .bounds(cx + 2, 32, tabW, 18)
-                .tooltip(Tooltip.create(Component.translatable("dynamicwaters.gui.bankRules.tab.leaves.tooltip")))
-                .build());
-        plantsB.active = !plantsTab;
-        leavesB.active = plantsTab;
+        final BankRuleList[] tabs = shown.together();
+        final int tabW = Math.min(170, (this.width - 20 - 4 * (tabs.length - 1)) / tabs.length);
+        int tabX = cx - (tabW * tabs.length + 4 * (tabs.length - 1)) / 2;
+        for (BankRuleList l : tabs) {
+            addRenderableWidget(Button.builder(tabLabel(l), b -> switchTo(l))
+                    .bounds(tabX, 32, tabW, 18)
+                    .tooltip(Tooltip.create(Component.translatable(l.tab() + ".tooltip")))
+                    .build()).active = l != shown;
+            tabX += tabW + 4;
+        }
 
         list = new RuleList(this.minecraft, this.width, this.height - 56 - 58, 56, 36);
         for (int i = 0; i < rules.size(); i++) {
@@ -181,13 +182,13 @@ public final class RiverbankRulesScreen extends com.AdamNew.dynamicwaters.client
         updateButtons();
     }
 
-    private Component tabLabel(boolean plants) {
-        return Component.translatable(plants ? "dynamicwaters.gui.bankRules.tab.plants" : "dynamicwaters.gui.bankRules.tab.leaves")
-                .append(Component.literal(" " + value(plants).get().size()).withStyle(ChatFormatting.GRAY));
+    private static Component tabLabel(BankRuleList list) {
+        return Component.translatable(list.tab())
+                .append(Component.literal(" " + list.value().get().size()).withStyle(ChatFormatting.GRAY));
     }
 
-    private void switchTo(boolean plants) {
-        plantsTab = plants;
+    private void switchTo(BankRuleList list) {
+        shown = list;
         select = -1;
         load();
         rebuildWidgets();
@@ -215,14 +216,14 @@ public final class RiverbankRulesScreen extends com.AdamNew.dynamicwaters.client
 
     private void create() {
         final BankRuleDraft fresh;
-        if (!rules.isEmpty() && plantsTab) {
+        if (!rules.isEmpty() && shown.weighted()) {
             fresh = rules.get(rules.size() - 1).copy();
             fresh.any = false;
             fresh.kinds.clear();
             fresh.biomes.clear();
         } else {
-            fresh = new BankRuleDraft(plantsTab);
-            if (plantsTab) fresh.plants.add(new BankRuleDraft.Plant("minecraft:tall_grass", 1.0));
+            fresh = new BankRuleDraft(shown.weighted());
+            if (shown.weighted()) fresh.plants.add(new BankRuleDraft.Plant(shown.first, 1.0));
         }
         this.minecraft.setScreen(new RiverbankRuleEditScreen(this, fresh, -1));
     }
@@ -258,19 +259,20 @@ public final class RiverbankRulesScreen extends com.AdamNew.dynamicwaters.client
         this.minecraft.setScreen(new ConfirmScreen(yes -> {
             if (yes) {
                 final List<BankRuleDraft> l = new ArrayList<>();
-                for (String s : defaults(plantsTab)) l.add(BankRuleDraft.parse(s, plantsTab));
+                for (String s : defaults(shown)) l.add(BankRuleDraft.parse(s, shown.weighted()));
                 rules = l;
                 select = -1;
                 write();
             }
             this.minecraft.setScreen(this);
         }, Component.translatable("dynamicwaters.gui.bankRules.resetConfirm"),
-                Component.translatable(plantsTab ? "dynamicwaters.gui.bankRules.tab.plants" : "dynamicwaters.gui.bankRules.tab.leaves")));
+                Component.translatable(shown.tab())));
     }
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+        if (this.minecraft.level == null) com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.backdrop(g, this.width, this.height, partialTick);
+        else super.renderBackground(g, mouseX, mouseY, partialTick);
         com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.tintWater(g, this.width, this.height);
     }
 
@@ -280,8 +282,7 @@ public final class RiverbankRulesScreen extends com.AdamNew.dynamicwaters.client
         g.drawCenteredString(this.font, this.title, this.width / 2, 8, 0xFFFFFF);
         g.drawCenteredString(this.font, Component.translatable("dynamicwaters.gui.bankRules.subtitle"), this.width / 2, 20, 0x9EFFFE);
         if (rules.isEmpty()) {
-            g.drawCenteredString(this.font, Component.translatable(plantsTab ? "dynamicwaters.gui.bankRules.emptyPlants"
-                    : "dynamicwaters.gui.bankRules.emptyLeaves"), this.width / 2, 66, 0xA0A0A0);
+            g.drawCenteredString(this.font, Component.translatable(shown.empty()), this.width / 2, 66, 0xA0A0A0);
         }
     }
 
@@ -326,7 +327,7 @@ public final class RiverbankRulesScreen extends com.AdamNew.dynamicwaters.client
         }
     }
 
-    private final class RuleEntry extends ObjectSelectionList.Entry<RuleEntry> {
+    private final class RuleEntry extends com.AdamNew.dynamicwaters.client.gui.DWEntry<RuleEntry> {
         final int index;
         private long lastClick;
 
@@ -356,11 +357,11 @@ public final class RiverbankRulesScreen extends com.AdamNew.dynamicwaters.client
                 textX = ix + Math.max(1, n) * 17 + 4;
             } else {
                 if (BankRuleDraft.NONE.equals(d.leaves)) {
-                    com.AdamNew.dynamicwaters.client.gui.SafeItemIcon.render(g, new ItemStack(Items.BARRIER), ix, top + 2, null);
+                    com.AdamNew.dynamicwaters.client.gui.SafeItemIcon.render(g, Items.BARRIER, ix, top + 2, null);
                 }
                 else if (BankRuleDraft.AUTO.equals(d.leaves)) {
                     if (example != null) BlockSwatch.icon(g, example, ix, top + 2);
-                    else com.AdamNew.dynamicwaters.client.gui.SafeItemIcon.render(g, new ItemStack(Items.OAK_SAPLING), ix, top + 2, null);
+                    else com.AdamNew.dynamicwaters.client.gui.SafeItemIcon.render(g, Items.OAK_SAPLING, ix, top + 2, null);
                     g.drawString(font, "A", ix + 11, top + 11, 0xFFFF55);
                 } else BlockSwatch.icon(g, d.leaves, ix, top + 2);
                 textX = ix + 21;

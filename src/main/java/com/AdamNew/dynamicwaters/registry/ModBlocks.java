@@ -13,11 +13,21 @@ public class ModBlocks {
     public static final Registrar<Block> BLOCKS = Registrar.create(Registries.BLOCK);
 
     public static final Supplier<Block> RIVER_WATER = BLOCKS.register("river_water",
-            () -> new RiverWaterBlock((net.minecraft.world.level.material.FlowingFluid) ModFluids.RIVER_WATER.get(), BlockBehaviour.Properties.ofFullCopy(Blocks.WATER)));
+            () -> new RiverWaterBlock((net.minecraft.world.level.material.FlowingFluid) ModFluids.RIVER_WATER.get(),
+                    named(BlockBehaviour.Properties.ofFullCopy(Blocks.WATER), "river_water")));
 
     public static final Supplier<Block> FLOW_OVERRIDE = BLOCKS.register("flow_override",
-            () -> new FlowOverrideBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.AIR)
+            () -> new FlowOverrideBlock(named(BlockBehaviour.Properties.ofFullCopy(Blocks.AIR), "flow_override")
                     .noCollission()
                     .noLootTable()
                     .air()));
+
+    private static BlockBehaviour.Properties named(BlockBehaviour.Properties properties, String name) {
+        //? if >=1.21.2 {
+        /*return properties.setId(net.minecraft.resources.ResourceKey.create(Registries.BLOCK,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.AdamNew.dynamicwaters.DynamicWaters.MODID, name)));
+        *///?} else {
+        return properties;
+        //?}
+    }
 }

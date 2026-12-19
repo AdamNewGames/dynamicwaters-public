@@ -2,11 +2,12 @@ package com.AdamNew.dynamicwaters;
 
 public final class RiverBiomeColumns {
     public static final Object NONE = new Object();
-    private static final int SIZE = 64;
+
+    private static final int SIDE = 16, SIZE = SIDE * SIDE;
     private static final ThreadLocal<RiverBiomeColumns> OWN = ThreadLocal.withInitial(RiverBiomeColumns::new);
 
     private final Object[] sources = new Object[SIZE], samplers = new Object[SIZE], answers = new Object[SIZE];
-    private final int[] xs = new int[SIZE], zs = new int[SIZE], clears = new int[SIZE];
+    private final int[] xs = new int[SIZE], zs = new int[SIZE], clears = new int[SIZE], tops = new int[SIZE];
 
     private RiverBiomeColumns() {
     }
@@ -16,8 +17,7 @@ public final class RiverBiomeColumns {
     }
 
     private static int slot(int qx, int qz) {
-        int h = qx * 0x9E3779B1 + qz * 0x85EBCA77;
-        return (h ^ (h >>> 15)) & (SIZE - 1);
+        return (qx & (SIDE - 1)) * SIDE + (qz & (SIDE - 1));
     }
 
     public Object find(Object source, Object sampler, int qx, int qz) {
@@ -26,7 +26,11 @@ public final class RiverBiomeColumns {
                 && clears[i] == MainRivers.clears() ? answers[i] : null;
     }
 
-    public void keep(Object source, Object sampler, int qx, int qz, int clearsThen, Object answer) {
+    public int top(int qx, int qz) {
+        return tops[slot(qx, qz)];
+    }
+
+    public void keep(Object source, Object sampler, int qx, int qz, int clearsThen, Object answer, int top) {
         final int i = slot(qx, qz);
         sources[i] = source;
         samplers[i] = sampler;
@@ -34,5 +38,6 @@ public final class RiverBiomeColumns {
         zs[i] = qz;
         clears[i] = clearsThen;
         answers[i] = answer;
+        tops[i] = top;
     }
 }

@@ -8,7 +8,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayList;
@@ -42,7 +41,7 @@ final class BlockPickerScreen extends com.AdamNew.dynamicwaters.client.gui.DWScr
         this(parent, onPick, titleKey, source, false);
     }
 
-    private BlockPickerScreen(Screen parent, Consumer<String> onPick, String titleKey,
+    BlockPickerScreen(Screen parent, Consumer<String> onPick, String titleKey,
             java.util.function.Supplier<List<Block>> source, boolean ground) {
         super(Component.translatable(titleKey));
         this.parent = parent;
@@ -96,7 +95,8 @@ final class BlockPickerScreen extends com.AdamNew.dynamicwaters.client.gui.DWScr
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+        if (this.minecraft.level == null) com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.backdrop(g, this.width, this.height, partialTick);
+        else super.renderBackground(g, mouseX, mouseY, partialTick);
         com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.tintWater(g, this.width, this.height);
     }
 
@@ -120,7 +120,7 @@ final class BlockPickerScreen extends com.AdamNew.dynamicwaters.client.gui.DWScr
                     final Block b = BlockSwatch.block(id);
 
                     if (b != null && b.asItem() != net.minecraft.world.item.Items.AIR) {
-                        com.AdamNew.dynamicwaters.client.gui.SafeItemIcon.render(g, new ItemStack(b), x + 1, y + 1,
+                        com.AdamNew.dynamicwaters.client.gui.SafeItemIcon.render(g, b, x + 1, y + 1,
                                 () -> BlockSwatch.draw(g, id, x + 1, y + 1, 16));
                     } else if (b != null) {
                         BlockSwatch.draw(g, id, x + 1, y + 1, 16);

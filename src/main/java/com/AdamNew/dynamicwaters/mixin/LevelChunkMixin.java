@@ -13,8 +13,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LevelChunk.class)
 public abstract class LevelChunkMixin {
     @Inject(method = "setBlockState", at = @At("RETURN"))
+    //? if >=1.21.5 {
+    /*private void dynamicwaters$livingCurrent(BlockPos pos, BlockState state, int flags,
+            CallbackInfoReturnable<BlockState> cir) {
+    *///?} else {
     private void dynamicwaters$livingCurrent(BlockPos pos, BlockState state, boolean moving,
             CallbackInfoReturnable<BlockState> cir) {
+    //?}
         final BlockState before = cir.getReturnValue();
         if (before == null || before == state) return;
         if (((LevelChunk) (Object) this).getLevel() instanceof ServerLevel level) {

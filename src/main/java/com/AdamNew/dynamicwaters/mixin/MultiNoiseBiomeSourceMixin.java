@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(value = MultiNoiseBiomeSource.class, priority = 900)
+@Mixin(value = MultiNoiseBiomeSource.class, priority = 800)
 public class MultiNoiseBiomeSourceMixin implements RiverBiomeSource {
     @Unique
     private volatile RiverBiomes dynamicwaters$riverBiomes;
@@ -43,14 +43,31 @@ public class MultiNoiseBiomeSourceMixin implements RiverBiomeSource {
     private static final int DYNAMICWATERS_FROZEN_REACH = 3;
 
     @Unique
-    private static final double DYNAMICWATERS_BIOME_INSET = 0.5, DYNAMICWATERS_BIOME_LEAST = 2.9,
-            DYNAMICWATERS_BIOME_DRY = 1.0;
+    private static final double DYNAMICWATERS_BIOME_OUT = 2.0, DYNAMICWATERS_BIOME_CORE = 2.5,
+            DYNAMICWATERS_BIOME_LEAST = 2.9, DYNAMICWATERS_BIOME_DRY = 1.0;
 
     @Unique
-    private static boolean dynamicwaters$inRiverWater(RiverContext info, double x, double z) {
+    private static final int DYNAMICWATERS_BIOME_TOP = 80;
+
+    @Unique
+    private static int dynamicwaters$riverReach(RiverContext info, double x, double z) {
         final double r = HydrologyManager.routeWaterRadius(info.edge(), x, z);
-        if (r < DYNAMICWATERS_BIOME_DRY) return false;
-        return info.distSq() < Math.pow(Math.max(r - DYNAMICWATERS_BIOME_INSET, DYNAMICWATERS_BIOME_LEAST), 2.0);
+        if (r < DYNAMICWATERS_BIOME_DRY) return 0;
+        final double d = info.distSq();
+        if (d < Math.pow(Math.max(r - DYNAMICWATERS_BIOME_CORE, DYNAMICWATERS_BIOME_LEAST), 2.0)) return 2;
+        return d < Math.pow(Math.max(r + DYNAMICWATERS_BIOME_OUT, DYNAMICWATERS_BIOME_LEAST), 2.0) ? 1 : 0;
+    }
+
+    @Unique
+    private boolean dynamicwaters$grassBank(int x, int z, net.minecraft.world.level.biome.Climate.Sampler sampler) {
+        final int ground = com.AdamNew.dynamicwaters.terrain.CoarseHeightField.sample(
+                Math.floorDiv(x * 4 + 2, com.AdamNew.dynamicwaters.terrain.CoarseHeightField.CELL_SIZE),
+                Math.floorDiv(z * 4 + 2, com.AdamNew.dynamicwaters.terrain.CoarseHeightField.CELL_SIZE),
+                HydrologyManager.getGlobalGenerator(), HydrologyManager.getGlobalRandomState());
+        final Holder<Biome> land = com.AdamNew.dynamicwaters.terrain.PointMemo.biome(
+                (MultiNoiseBiomeSource) (Object) this, x, Math.floorDiv(ground + 2, 4), z, sampler);
+        return com.AdamNew.dynamicwaters.shore.RiverBeach.grassBank(land,
+                new net.minecraft.core.BlockPos(x * 4 + 2, ground, z * 4 + 2));
     }
 
     @Unique
@@ -85,24 +102,31 @@ public class MultiNoiseBiomeSourceMixin implements RiverBiomeSource {
                 double worldY = y * 4.0 + 2.0;
                 double worldZ = z * 4.0 + 2.0;
 
-                if (worldY > 80) {
+                final boolean terraced = com.AdamNew.dynamicwaters.river.RiverNetworkBuilder.terraced();
+                if (worldY > DYNAMICWATERS_BIOME_TOP && !terraced) {
                     return;
                 }
 
                 final com.AdamNew.dynamicwaters.RiverBiomeColumns columns = com.AdamNew.dynamicwaters.RiverBiomeColumns.get();
                 final Object kept = columns.find(this, sampler, x, z);
                 if (kept != null) {
-                    if (kept != com.AdamNew.dynamicwaters.RiverBiomeColumns.NONE) cir.setReturnValue((Holder<Biome>) kept);
+                    if (kept != com.AdamNew.dynamicwaters.RiverBiomeColumns.NONE && worldY <= columns.top(x, z)) {
+                        cir.setReturnValue((Holder<Biome>) kept);
+                    }
                     return;
                 }
                 final int clears = MainRivers.clears();
                 Object answer = com.AdamNew.dynamicwaters.RiverBiomeColumns.NONE;
+                int top = DYNAMICWATERS_BIOME_TOP;
                 HydrologyManager.setGeneratingRivers(true);
                 try {
                     RiverContext info = MainRivers.findNearest(worldX, worldZ, HydrologyManager.getGlobalGenerator(), HydrologyManager.getDummyAccessor(), HydrologyManager.getGlobalRandomState());
 
-                    if (info != null && dynamicwaters$inRiverWater(info, worldX, worldZ)
-                            && !HydrologyManager.riverSplitLand(worldX, worldZ)) {
+                    final int reach = info == null ? 0 : dynamicwaters$riverReach(info, worldX, worldZ);
+                    if (reach > 0 && (reach == 2 || dynamicwaters$grassBank(x, z, sampler))
+                            && !HydrologyManager.riverSplitLand(worldX, worldZ)
+                            && (info.edge().inland() || !HydrologyManager.seaTakesRiverBiome(worldX, worldZ,
+                                    HydrologyManager.getGlobalGenerator(), HydrologyManager.getGlobalRandomState()))) {
                         final Holder<Biome> river;
                         if (rivers.ownRivers()) {
                             river = rivers.at(com.AdamNew.dynamicwaters.terrain.PointMemo.climate(
@@ -111,12 +135,17 @@ public class MultiNoiseBiomeSourceMixin implements RiverBiomeSource {
                             river = rivers.frozen() != null && dynamicwaters$coldLand(x, z, sampler) ? rivers.frozen() : rivers.river();
                         }
                         answer = river;
-                        cir.setReturnValue(river);
+                        if (terraced && info.edge().raised()) {
+                            final double[] along = new double[3];
+                            info.edge().fractal().nearestPointAlong(worldX, worldZ, along);
+                            top += info.edge().raiseAt(along[2]);
+                        }
+                        if (worldY <= top) cir.setReturnValue(river);
                     }
                 } finally {
                     HydrologyManager.setGeneratingRivers(false);
                 }
-                columns.keep(this, sampler, x, z, clears, answer);
+                columns.keep(this, sampler, x, z, clears, answer, top);
             }
         }
     }

@@ -58,12 +58,27 @@ final class BankRules {
     private static volatile Read<Plants> plants = new Read<>(null, List.of());
     private static volatile Read<Leaves> leaves = new Read<>(null, List.of());
 
+    static final int SPRAY_GROUND = 0, SPRAY_PLANTS = 1, SPRAY_WALLS = 2;
+    private static final java.util.concurrent.atomic.AtomicReferenceArray<Read<Plants>> SPRAY =
+            new java.util.concurrent.atomic.AtomicReferenceArray<>(3);
+
+    private static final String KEEP = "keep";
+
     private BankRules() {
     }
 
     static Plants plants(List<? extends String> config, Holder<Biome> biome, RiverBeach.Land land) {
         Read<Plants> read = plants;
-        if (read.from() != config) plants = read = new Read<>(config, plantRules(config));
+        if (read.from() != config) plants = read = new Read<>(config, plantRules(config, false));
+        for (Plants rule : read.rules()) {
+            if (rule.lands().test(biome, land)) return rule;
+        }
+        return null;
+    }
+
+    static Plants spray(int list, List<? extends String> config, Holder<Biome> biome, RiverBeach.Land land) {
+        Read<Plants> read = SPRAY.get(list);
+        if (read == null || read.from() != config) SPRAY.set(list, read = new Read<>(config, plantRules(config, true)));
         for (Plants rule : read.rules()) {
             if (rule.lands().test(biome, land)) return rule;
         }
@@ -79,7 +94,7 @@ final class BankRules {
         return null;
     }
 
-    private static List<Plants> plantRules(List<? extends String> config) {
+    private static List<Plants> plantRules(List<? extends String> config, boolean keeps) {
         final List<Plants> rules = new ArrayList<>();
         for (String entry : config) {
             final int arrow = entry.indexOf("->");
@@ -90,7 +105,8 @@ final class BankRules {
             for (String item : entry.substring(arrow + 2).split(",")) {
                 final String[] words = item.trim().split("\\s+");
                 if (words.length == 0 || words[0].isEmpty()) continue;
-                final BlockState s = plant(words[0].toLowerCase(Locale.ROOT));
+                final String id = words[0].toLowerCase(Locale.ROOT);
+                final BlockState s = keeps && id.equals(KEEP) ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : plant(id);
                 double weight = 1.0;
                 if (words.length > 1) {
                     try {

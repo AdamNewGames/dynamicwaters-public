@@ -27,7 +27,11 @@ public final class NeoforgeClient {
     private NeoforgeClient() {
     }
 
+    //? if >=26 {
+    /*@EventBusSubscriber(modid = DynamicWaters.MODID, value = Dist.CLIENT)
+    *///?} else {
     @EventBusSubscriber(modid = DynamicWaters.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    //?}
     public static final class ModBus {
         private ModBus() {
         }
@@ -70,12 +74,20 @@ public final class NeoforgeClient {
             FlowZoneClient.onClone();
         }
 
+        //? if >=26 {
+        /*        @SubscribeEvent
+        public static void onSubmitGeometry(net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent event) {
+            FlowZoneClient.render(event.getSubmitNodeCollector(), event.getPoseStack(),
+                    event.getLevelRenderState().cameraRenderState.pos);
+        }
+        *///?} else {
         @SubscribeEvent
         public static void onRenderLevelStage(RenderLevelStageEvent event) {
             if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
                 FlowZoneClient.render(event.getPoseStack().last(), event.getCamera().getPosition());
             }
         }
+        //?}
 
         @SubscribeEvent
         public static void onScreenInit(ScreenEvent.Init.Post event) {

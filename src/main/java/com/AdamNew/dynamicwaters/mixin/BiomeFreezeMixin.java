@@ -31,7 +31,7 @@ public class BiomeFreezeMixin {
     }
 
     private boolean freezesRunning(LevelReader level, BlockPos pos) {
-        if (((Biome) (Object) this).warmEnoughToRain(pos)) return false;
+        if (com.AdamNew.dynamicwaters.platform.Compat.warmEnoughToRain((Biome) (Object) this, pos)) return false;
         if (pos.getY() < level.getMinBuildHeight() || pos.getY() >= level.getMaxBuildHeight()) return false;
         if (level.getBrightness(LightLayer.BLOCK, pos) >= 10) return false;
         final FluidState fluid = level.getFluidState(pos);

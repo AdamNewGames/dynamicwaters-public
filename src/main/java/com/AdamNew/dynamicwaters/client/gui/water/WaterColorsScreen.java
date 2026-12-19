@@ -100,14 +100,13 @@ public final class WaterColorsScreen extends com.AdamNew.dynamicwaters.client.gu
         final List<String> biomes = new ArrayList<>();
         for (Row r : rows) {
             switch (r.kind()) {
-                case MOUNTAIN -> Config.MOUNTAIN_RIVER_WATER_COLOR.set(hex(r.color()));
-                case LOWLAND -> Config.LOWLAND_RIVER_WATER_COLOR.set(hex(r.color()));
+                case MOUNTAIN -> com.AdamNew.dynamicwaters.client.gui.ConfigWriter.set(Config.MOUNTAIN_RIVER_WATER_COLOR, hex(r.color()));
+                case LOWLAND -> com.AdamNew.dynamicwaters.client.gui.ConfigWriter.set(Config.LOWLAND_RIVER_WATER_COLOR, hex(r.color()));
                 case BIOME -> biomes.add(r.name() + "=" + hex(r.color()));
                 case BUILT_IN -> { }
             }
         }
-        Config.BIOME_WATER_COLORS.set(List.copyOf(biomes));
-        Config.MOUNTAIN_RIVER_WATER_COLOR.save();
+        com.AdamNew.dynamicwaters.client.gui.ConfigWriter.set(Config.BIOME_WATER_COLORS, List.copyOf(biomes));
     }
 
     void accept(int index, Row row) {
@@ -189,7 +188,8 @@ public final class WaterColorsScreen extends com.AdamNew.dynamicwaters.client.gu
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+        if (this.minecraft.level == null) com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.backdrop(g, this.width, this.height, partialTick);
+        else super.renderBackground(g, mouseX, mouseY, partialTick);
         com.AdamNew.dynamicwaters.client.gui.DWConfigScreen.tintWater(g, this.width, this.height);
     }
 

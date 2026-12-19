@@ -11,6 +11,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Entity.class)
 public class EntityMixin {
+    //? if >=26 {
+    /*    @Inject(method = "updateFluidInteraction", at = @At("HEAD"))
+    private void dynamicwaters$captureContextHead(CallbackInfoReturnable<Boolean> cir) {
+        EntityPhysicsContext.set((Entity)(Object)this);
+    }
+
+    @Inject(method = "updateFluidInteraction", at = @At("RETURN"))
+    private void dynamicwaters$captureContextReturn(CallbackInfoReturnable<Boolean> cir) {
+        EntityPhysicsContext.clear();
+    }
+    *///?} else {
     @Inject(method = "updateFluidHeightAndDoFluidPushing(Lnet/minecraft/tags/TagKey;D)Z", at = @At("HEAD"))
     private void dynamicwaters$captureContextHead(TagKey<Fluid> fluidTag, double motionScale, CallbackInfoReturnable<Boolean> cir) {
         EntityPhysicsContext.set((Entity)(Object)this);
@@ -20,6 +31,7 @@ public class EntityMixin {
     private void dynamicwaters$captureContextReturn(TagKey<Fluid> fluidTag, double motionScale, CallbackInfoReturnable<Boolean> cir) {
         EntityPhysicsContext.clear();
     }
+    //?}
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void dynamicwaters$pushVehiclesAndPhysics(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {

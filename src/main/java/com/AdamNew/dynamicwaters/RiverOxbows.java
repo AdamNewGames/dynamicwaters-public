@@ -80,6 +80,12 @@ public final class RiverOxbows {
             for (Oxbow o : oxbowsOf(edge, generator, randomState)) {
                 final double dx = x - o.ox(), dz = z - o.oz();
                 if (dx * dx + dz * dz > (o.reach() + o.radius()) * (o.reach() + o.radius())) continue;
+
+                if (edge.raised()) {
+                    final double[] on = new double[3];
+                    edge.fractal().nearestPointAlong(o.ox(), o.oz(), on);
+                    if (edge.raiseAt(on[2]) > 0) continue;
+                }
                 if (!fitsOnce(o, seaLevel, generator, randomState)) continue;
                 final double d = ringDistance(o, x, z) - widthAt(o, x, z);
                 if (d < best) {

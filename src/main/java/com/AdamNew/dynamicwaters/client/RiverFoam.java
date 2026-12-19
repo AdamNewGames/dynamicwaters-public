@@ -46,6 +46,8 @@ public final class RiverFoam {
 
     private static final double RAPIDS = 2.4D;
 
+    private static final double RIFFLE = 1.5D;
+
     private static final double RIVER = 0.01D;
 
     private static final Long2ObjectOpenHashMap<Spot> SPOTS = new Long2ObjectOpenHashMap<>();
@@ -206,9 +208,11 @@ public final class RiverFoam {
             if (!foam) {
                 continue;
             }
-            final int patches = times(random, Math.min(1.0D, 0.25D + 0.75D * Math.sqrt(speedSq)) * foamShare);
+            final boolean riffle = speedSq <= RAPIDS && riffle(level, at);
+            final int patches = times(random, riffle ? RIFFLE * foamShare
+                    : Math.min(1.0D, 0.25D + 0.75D * Math.sqrt(speedSq)) * foamShare);
             for (int p = 0; p < patches; p++) {
-                if (speedSq > RAPIDS) {
+                if (speedSq > RAPIDS || riffle) {
                     onSurface(level, at, water, flow, 0.85F + random.nextFloat() * 0.35F,
                             RiverFoamParticle.Style.RAPIDS, random);
                 } else {
@@ -217,6 +221,15 @@ public final class RiverFoam {
                 }
             }
         }
+    }
+
+    private static boolean riffle(ClientLevel level, BlockPos at) {
+        if (!level.getFluidState(at.below()).isEmpty()) return false;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            final BlockPos off = at.relative(d, 3);
+            if (level.getFluidState(off).is(FluidTags.WATER) && !level.getFluidState(off.below()).isEmpty()) return false;
+        }
+        return true;
     }
 
     private static boolean againstBank(ClientLevel level, BlockPos pos, FluidState water, Vec3 flow, double speedSq,

@@ -1,25 +1,17 @@
 package com.AdamNew.dynamicwaters.platform.fabric;
 
 //? fabric {
-/*import com.AdamNew.dynamicwaters.Config;
-import com.AdamNew.dynamicwaters.DynamicWaters;
+/*import com.AdamNew.dynamicwaters.DynamicWaters;
 import com.AdamNew.dynamicwaters.FlowZones;
 import com.AdamNew.dynamicwaters.SableCompat;
 import com.AdamNew.dynamicwaters.events.IceFloeSpawner;
 import com.AdamNew.dynamicwaters.events.SpawningEvents;
-import com.AdamNew.dynamicwaters.network.SyncFlowZonesPacket;
-import com.AdamNew.dynamicwaters.network.SyncMainRiversPacket;
-import com.AdamNew.dynamicwaters.network.SyncSeedPacket;
-import com.AdamNew.dynamicwaters.network.SyncVanillaFlowPacket;
-import com.AdamNew.dynamicwaters.network.SyncWatershedsPacket;
 import com.AdamNew.dynamicwaters.registry.ModBlocks;
 import com.AdamNew.dynamicwaters.registry.ModEntities;
 import com.AdamNew.dynamicwaters.registry.ModFluids;
 import com.AdamNew.dynamicwaters.registry.ModItems;
 import com.AdamNew.dynamicwaters.registry.ModParticles;
 import com.AdamNew.dynamicwaters.registry.ModSounds;
-import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeConfigRegistry;
-import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeModConfigEvents;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
@@ -28,14 +20,12 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.fml.config.ModConfig;
 
 public class FabricEntrypoint implements ModInitializer {
 	private static void addRiverSpawns() {
@@ -53,10 +43,7 @@ public class FabricEntrypoint implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		NeoForgeConfigRegistry.INSTANCE.register(DynamicWaters.MODID, ModConfig.Type.COMMON, Config.SPEC);
-		NeoForgeModConfigEvents.loading(DynamicWaters.MODID).register(config -> {
-			if (config.getSpec() == Config.SPEC) DynamicWaters.onConfigLoaded();
-		});
+		FabricConfig.register();
 
 		ModFluids.FLUIDS.attach();
 		ModBlocks.BLOCKS.attach();
@@ -66,13 +53,7 @@ public class FabricEntrypoint implements ModInitializer {
 		ModSounds.SOUND_EVENTS.attach();
 		DynamicWaters.DENSITY_FUNCTIONS.attach();
 
-		PayloadTypeRegistry.playS2C().register(SyncSeedPacket.TYPE, SyncSeedPacket.STREAM_CODEC);
-		PayloadTypeRegistry.playS2C().register(SyncWatershedsPacket.TYPE, SyncWatershedsPacket.STREAM_CODEC);
-		PayloadTypeRegistry.playS2C().register(SyncVanillaFlowPacket.TYPE, SyncVanillaFlowPacket.STREAM_CODEC);
-		PayloadTypeRegistry.playS2C().register(SyncMainRiversPacket.TYPE, SyncMainRiversPacket.STREAM_CODEC);
-		PayloadTypeRegistry.playS2C().register(SyncFlowZonesPacket.TYPE, SyncFlowZonesPacket.STREAM_CODEC);
-		PayloadTypeRegistry.playS2C().register(com.AdamNew.dynamicwaters.network.SyncLivingCurrentPacket.TYPE,
-				com.AdamNew.dynamicwaters.network.SyncLivingCurrentPacket.STREAM_CODEC);
+		FabricNetwork.register();
 
 		FabricLoader.getInstance().getModContainer(DynamicWaters.MODID).ifPresent(container -> {
 			for (DynamicWaters.BuiltInPack pack : DynamicWaters.builtInPacks()) {
@@ -91,6 +72,7 @@ public class FabricEntrypoint implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			DynamicWaters.onServerStopped();
 			FlowZones.onServerStopped();
+			com.AdamNew.dynamicwaters.ValkyrienCompat.onServerStopped();
 		});
 		ServerWorldEvents.LOAD.register((server, level) -> {
 			DynamicWaters.onLevelLoad(level);
@@ -102,6 +84,8 @@ public class FabricEntrypoint implements ModInitializer {
 		});
 		ServerTickEvents.END_WORLD_TICK.register(level -> {
 			SableCompat.tickPhysicsShips(level);
+
+			com.AdamNew.dynamicwaters.ValkyrienCompat.tickShips(level);
 			IceFloeSpawner.onLevelTick(level);
 			com.AdamNew.dynamicwaters.LivingCurrent.tick(level);
 		});
