@@ -9,6 +9,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
@@ -103,7 +104,7 @@ public final class RiverBeach {
     private static final double[] SHORE_PLANTS = {0.5, 0.65, 0.5, 0.3, 0.3, 0.0, 0.0, 0.0};
 
     private static final double SHORT_TO_TALL = 0.9;
-    private static final double[] DRIPLEAF = {0.18, 0.15, 0.3, 0.03, 0.05, 0.0, 0.0, 0.0};
+    private static final double[] WATER_EDGE = {0.18, 0.15, 0.3, 0.03, 0.05, 0.0, 0.0, 0.0};
 
     private static final double[] SUGAR_CANE = {0.0, 0.1, 0.08, 0.0, 0.04, 0.1, 0.0, 0.0};
     private static final int SUGAR_CANE_TALLEST = 3;
@@ -128,7 +129,7 @@ public final class RiverBeach {
     private static final int SEAGRASS_DEEPEST = 3;
     private static final float COLDEST = -0.45F, HOTTEST = 0.55F, DRIEST = -0.35F;
 
-    static final BlockState SHORT_GRASS =
+    public static final BlockState SHORT_GRASS =
             //? if >=1.20.5 {
             Blocks.SHORT_GRASS.defaultBlockState();
             //?} else {
@@ -309,9 +310,9 @@ public final class RiverBeach {
                 final BlockState s = bankPlant(biome, x, z, laid, land);
                 if (s != null) plant(chunk, at, x, y, z, s);
             }
-        } else if (plants && y == w - 1 && Patches.hash01(x, SALT + 12, z) < DRIPLEAF[land.ordinal()]
+        } else if (plants && y == w - 1 && Patches.hash01(x, SALT + 12, z) < WATER_EDGE[land.ordinal()]
                 && !guarded(bits, w, minH) && !guarded(bits, w + 1, minH)) {
-            dripleaf(chunk, bits, minH, at, x, w, z, true);
+            waterEdge(chunk, bits, minH, at, x, w, z, true, biome, land);
         }
     }
 
@@ -382,7 +383,7 @@ public final class RiverBeach {
             if (p < 0.47) plant(chunk, at, x, w, z, Blocks.TALL_GRASS);
             else if (p < 0.57) chunk.setBlockState(at.set(x, w + 1, z), SHORT_GRASS, false);
             else if (p < 0.6) plant(chunk, at, x, w, z, Blocks.FERN);
-            else if (p < 0.66 && wet) dripleaf(chunk, bits, minH, at, x, w + 1, z, false);
+            else if (p < 0.66 && wet) waterEdge(chunk, bits, minH, at, x, w + 1, z, false, i, w, biomeSource, sampler, landBiomes);
             else if (p < 0.67) plant(chunk, at, x, w, z, Blocks.DANDELION);
         } else {
             final int y = c.targetY;
@@ -392,7 +393,7 @@ public final class RiverBeach {
             if (!plants || guarded(bits, y + 1, minH) || !chunk.getBlockState(at.set(x, y + 1, z)).is(Blocks.WATER)) return;
             final double p = Patches.hash01(x, SALT + 24, z);
             if (p < 0.4 && y >= w - SEAGRASS_DEEPEST) chunk.setBlockState(at, Blocks.SEAGRASS.defaultBlockState(), false);
-            else if (p < 0.55 && y == w - 1) dripleaf(chunk, bits, minH, at, x, w, z, true);
+            else if (p < 0.55 && y == w - 1) waterEdge(chunk, bits, minH, at, x, w, z, true, i, w, biomeSource, sampler, landBiomes);
         }
     }
 
@@ -411,6 +412,37 @@ public final class RiverBeach {
         if (lx < 15 && chunk.getBlockState(at.set(x + 1, w, z)).getFluidState().isSource()) return true;
         if (lz > 0 && chunk.getBlockState(at.set(x, w, z - 1)).getFluidState().isSource()) return true;
         return lz < 15 && chunk.getBlockState(at.set(x, w, z + 1)).getFluidState().isSource();
+    }
+
+    private static void waterEdge(ChunkAccess chunk, BitSet bits, int minH, BlockPos.MutableBlockPos at, int x, int y, int z,
+            boolean inWater, int i, int w, BiomeSource biomeSource, Climate.Sampler sampler, Map<Long, Holder<Biome>> landBiomes) {
+        final Holder<Biome> biome = biomeAt(chunk, i & 15, i >> 4, x, z, w, biomeSource, sampler, landBiomes);
+        waterEdge(chunk, bits, minH, at, x, y, z, inWater, biome, kind(biome, at.set(x, w, z)));
+    }
+
+    private static void waterEdge(ChunkAccess chunk, BitSet bits, int minH, BlockPos.MutableBlockPos at, int x, int y, int z,
+            boolean inWater, Holder<Biome> biome, Land land) {
+        final BankRules.Plants rule = BankRules.waterEdge(Config.RIVERBANK_WATER_EDGE_PLANTS.get(), biome, land);
+        if (rule == null) return;
+        final BlockState s = rule.pick(Patches.hash01(x, SALT + 25, z));
+        if (s.isAir()) return;
+        if (s.is(Blocks.SMALL_DRIPLEAF)) {
+            dripleaf(chunk, bits, minH, at, x, y, z, inWater);
+            return;
+        }
+        if (!chunk.getBlockState(at.set(x, y + 1, z)).isAir()) return;
+        if (!inWater) {
+            if (BiomePlants.survives(s, chunk.getBlockState(at.set(x, y - 1, z)))) plant(chunk, at, x, y - 1, z, s);
+            return;
+        }
+        if (TallPlant.parts(s) != null || !chunk.getBlockState(at.set(x, y, z)).is(Blocks.WATER)) return;
+        final BlockState wet = s.hasProperty(BlockStateProperties.WATERLOGGED) ? s.setValue(BlockStateProperties.WATERLOGGED, true)
+                : s.getFluidState().is(FluidTags.WATER) ? s : null;
+        if (wet == null) return;
+        if (openBeside(chunk, at, x, y, z) || com.AdamNew.dynamicwaters.RiverFalls.overLip(x, y, z)) return;
+        if (com.AdamNew.dynamicwaters.platform.Compat.coldEnoughToSnow(chunk.getNoiseBiome(x >> 2, (y + 1) >> 2, z >> 2).value(), at)) return;
+        if (!BiomePlants.survives(s, chunk.getBlockState(at.set(x, y - 1, z)))) return;
+        chunk.setBlockState(at.set(x, y, z), wet, false);
     }
 
     private static void dripleaf(ChunkAccess chunk, BitSet bits, int minH, BlockPos.MutableBlockPos at, int x, int y, int z,

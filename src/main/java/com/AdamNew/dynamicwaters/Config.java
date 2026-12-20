@@ -352,6 +352,7 @@ public class Config {
         public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> RIVERBANK_PLANT_MIXES;
         public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> RIVERBANK_BUSH_LEAVES;
         public static final ModConfigSpec.BooleanValue RIVERBANK_OWN_PLANTS;
+        public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> RIVERBANK_WATER_EDGE_PLANTS;
         public static final ModConfigSpec.BooleanValue WATERFALL_SPRAY_ZONE;
         public static final ModConfigSpec.DoubleValue WATERFALL_SPRAY_REACH;
         public static final ModConfigSpec.DoubleValue WATERFALL_SPRAY_DENSITY;
@@ -920,7 +921,7 @@ public class Config {
                 RIVERBANK_PLANTS = BUILDER
                                 .comment("On the bank's top behind a river's shore: grass, tall grass, ferns and flowers by the biome,\n"
                                                 + "in wooded land bushes of its trees' leaves; sugar cane at the water, small dripleaf in the\n"
-                                                + "shallows. Only with riverBeaches on. New chunks only.")
+                                                + "shallows (riverbankWaterEdgePlants). Only with riverBeaches on. New chunks only.")
                                 .define("riverbankPlants", true);
                 RIVERBANK_PLANT_DENSITY = BUILDER
                                 .comment("How thickly the riverbank plants grow: 1.0 = default, 0.5 = half as many, 2.0 = twice as\n"
@@ -963,6 +964,16 @@ public class Config {
                                                 + "riverbankPlantMixes names: another mod's biomes, and vanilla ones that mod adds plants to.\n"
                                                 + "Without other mods, nothing changes. New chunks only.")
                                 .define("riverbankOwnPlants", true);
+                RIVERBANK_WATER_EDGE_PLANTS = BUILDER
+                                .comment("What grows at the water's edge: in the shallows a block deep along a river's shore, in a\n"
+                                                + "ragged shore's puddles and on its wet tufts. By the land, as riverbankPlantMixes: each entry\n"
+                                                + "\"<lands> -> <plant> <weight>, ...\", the first whose lands match the biome used; \"keep\" for\n"
+                                                + "nothing, for its share. In the water only a plant that lives in it or holds it, one block high,\n"
+                                                + "grows (small dripleaf stands with its leaf over the water); on a tuft any plant its ground\n"
+                                                + "takes. An empty list: nothing grows there. Only with riverbankPlants on. New chunks only.")
+                                .defineListAllowEmpty(java.util.Collections.singletonList("riverbankWaterEdgePlants"),
+                                                () -> java.util.List.of("* -> minecraft:small_dripleaf 1"),
+                                                o -> o instanceof String);
                 WATERFALL_SPRAY_ZONE = BUILDER
                                 .comment("The ground a waterfall's spray keeps wet, round the foot of every waterfall of the rivers,\n"
                                                 + "lowland and mountain: moss and mossy stone on the rock and the earth, ferns on them, vines\n"

@@ -10,11 +10,12 @@ import java.util.function.Supplier;
 enum BankRuleList {
     PLANTS("plants", "minecraft:tall_grass"),
     LEAVES("leaves", null),
+    WATER_EDGE("waterEdge", "minecraft:small_dripleaf"),
     SPRAY_GROUND("sprayGround", "minecraft:moss_block"),
     SPRAY_PLANTS("sprayPlants", "minecraft:fern"),
     SPRAY_WALLS("sprayWalls", "minecraft:vine");
 
-    private static final BankRuleList[] BANKS = {PLANTS, LEAVES}, SPRAY = {SPRAY_GROUND, SPRAY_PLANTS, SPRAY_WALLS};
+    private static final BankRuleList[] BANKS = {PLANTS, WATER_EDGE, LEAVES}, SPRAY = {SPRAY_GROUND, SPRAY_PLANTS, SPRAY_WALLS};
 
     private final String key;
 
@@ -33,6 +34,10 @@ enum BankRuleList {
         return ordinal() >= SPRAY_GROUND.ordinal();
     }
 
+    boolean keeps() {
+        return spray() || this == WATER_EDGE;
+    }
+
     BankRuleList[] together() {
         return spray() ? SPRAY : BANKS;
     }
@@ -41,6 +46,7 @@ enum BankRuleList {
         return switch (this) {
             case PLANTS -> Config.RIVERBANK_PLANT_MIXES;
             case LEAVES -> Config.RIVERBANK_BUSH_LEAVES;
+            case WATER_EDGE -> Config.RIVERBANK_WATER_EDGE_PLANTS;
             case SPRAY_GROUND -> Config.WATERFALL_SPRAY_GROUND;
             case SPRAY_PLANTS -> Config.WATERFALL_SPRAY_PLANTS;
             case SPRAY_WALLS -> Config.WATERFALL_SPRAY_WALLS;

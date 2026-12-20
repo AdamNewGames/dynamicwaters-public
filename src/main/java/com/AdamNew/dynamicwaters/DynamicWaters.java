@@ -23,9 +23,9 @@ public class DynamicWaters {
     /*public static final Registrar<com.mojang.serialization.Codec<? extends DensityFunction>> DENSITY_FUNCTIONS = Registrar.create(Registries.DENSITY_FUNCTION_TYPE);
 
     public static final Supplier<com.mojang.serialization.Codec<FractalRiverFunction>> FRACTAL_RIVER = DENSITY_FUNCTIONS
-            .register("fractal_river", () -> FractalRiverFunction.CODEC.codec());
+            .register("fractal_river", () -> FractalRiverFunction.DISPATCH.codec());
     public static final Supplier<com.mojang.serialization.Codec<RiverBandFunction>> RIVER_BAND = DENSITY_FUNCTIONS
-            .register("river_band", () -> RiverBandFunction.CODEC.codec());
+            .register("river_band", () -> RiverBandFunction.DISPATCH.codec());
     *///?}
 
     public static void init() {

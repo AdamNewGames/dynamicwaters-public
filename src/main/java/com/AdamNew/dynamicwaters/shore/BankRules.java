@@ -57,6 +57,7 @@ final class BankRules {
 
     private static volatile Read<Plants> plants = new Read<>(null, List.of());
     private static volatile Read<Leaves> leaves = new Read<>(null, List.of());
+    private static volatile Read<Plants> edge = new Read<>(null, List.of());
 
     static final int SPRAY_GROUND = 0, SPRAY_PLANTS = 1, SPRAY_WALLS = 2;
     private static final java.util.concurrent.atomic.AtomicReferenceArray<Read<Plants>> SPRAY =
@@ -70,6 +71,15 @@ final class BankRules {
     static Plants plants(List<? extends String> config, Holder<Biome> biome, RiverBeach.Land land) {
         Read<Plants> read = plants;
         if (read.from() != config) plants = read = new Read<>(config, plantRules(config, false));
+        for (Plants rule : read.rules()) {
+            if (rule.lands().test(biome, land)) return rule;
+        }
+        return null;
+    }
+
+    static Plants waterEdge(List<? extends String> config, Holder<Biome> biome, RiverBeach.Land land) {
+        Read<Plants> read = edge;
+        if (read.from() != config) edge = read = new Read<>(config, plantRules(config, true));
         for (Plants rule : read.rules()) {
             if (rule.lands().test(biome, land)) return rule;
         }

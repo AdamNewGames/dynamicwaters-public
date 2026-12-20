@@ -10,6 +10,8 @@ public record FractalRiverFunction(DensityFunction delegate) implements DensityF
     public static final MapCodec<FractalRiverFunction> CODEC = DensityFunction.HOLDER_HELPER_CODEC
             .fieldOf("delegate").xmap(FractalRiverFunction::new, FractalRiverFunction::delegate);
 
+    public static final KeyDispatchDataCodec<FractalRiverFunction> DISPATCH = KeyDispatchDataCodec.of(CODEC);
+
     @Override
     public double compute(FunctionContext context) {
         return delegate.compute(context);
@@ -39,6 +41,6 @@ public record FractalRiverFunction(DensityFunction delegate) implements DensityF
 
     @Override
     public KeyDispatchDataCodec<? extends DensityFunction> codec() {
-        return KeyDispatchDataCodec.of(CODEC);
+        return DISPATCH;
     }
 }

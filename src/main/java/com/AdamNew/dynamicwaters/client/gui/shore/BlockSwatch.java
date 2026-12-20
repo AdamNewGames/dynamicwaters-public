@@ -54,7 +54,12 @@ final class BlockSwatch {
         if (RiverbankPaletteDraft.KEEP.equals(id)) return null;
         final ResourceLocation rl = ResourceLocation.tryParse(id);
         if (rl == null) return null;
-        return BuiltInRegistries.BLOCK.getOptional(rl).orElse(null);
+        final Block b = BuiltInRegistries.BLOCK.getOptional(rl).orElse(null);
+
+        if (b == null && rl.getNamespace().equals("minecraft") && (rl.getPath().equals("short_grass") || rl.getPath().equals("grass"))) {
+            return com.AdamNew.dynamicwaters.shore.RiverBeach.SHORT_GRASS.getBlock();
+        }
+        return b;
     }
 
     static boolean exists(String id) {

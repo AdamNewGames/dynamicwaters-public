@@ -12,6 +12,8 @@ public record RiverBandFunction(DensityFunction input, double band, double out) 
             Codec.DOUBLE.fieldOf("band").forGetter(RiverBandFunction::band),
             Codec.DOUBLE.fieldOf("out").forGetter(RiverBandFunction::out)).apply(i, RiverBandFunction::new));
 
+    public static final KeyDispatchDataCodec<RiverBandFunction> DISPATCH = KeyDispatchDataCodec.of(CODEC);
+
     private static final double FAR_BELOW = -1000000.0;
 
     private double moved(double v) {
@@ -54,6 +56,6 @@ public record RiverBandFunction(DensityFunction input, double band, double out) 
 
     @Override
     public KeyDispatchDataCodec<? extends DensityFunction> codec() {
-        return KeyDispatchDataCodec.of(CODEC);
+        return DISPATCH;
     }
 }

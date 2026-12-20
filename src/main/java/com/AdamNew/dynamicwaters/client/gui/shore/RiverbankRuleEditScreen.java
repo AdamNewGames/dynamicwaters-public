@@ -193,7 +193,7 @@ final class RiverbankRuleEditScreen extends com.AdamNew.dynamicwaters.client.gui
             draft.plants.add(new BankRuleDraft.Plant(id, Math.max(1.0, draft.total() * 0.05)));
             selected = draft.plants.size() - 1;
             page = selected / Math.max(1, listRows);
-        }, kind.spray() ? "dynamicwaters.gui.banks.pick" : "dynamicwaters.gui.plants.pick", kind.blocks(), kind.spray()));
+        }, kind.spray() ? "dynamicwaters.gui.banks.pick" : "dynamicwaters.gui.plants.pick", kind.blocks(), kind.keeps()));
     }
 
     private int rowAt(double mx, double my) {
@@ -208,8 +208,9 @@ final class RiverbankRuleEditScreen extends com.AdamNew.dynamicwaters.client.gui
         WeightSlider(int x, int y, int w, double pos, BankRuleDraft.Plant plant) {
             super(x, y, w, 20, Component.empty(), Mth.clamp(pos, 0.0, 1.0));
             this.plant = plant;
-            setTooltip(Tooltip.create(Component.translatable(kind.spray()
-                    ? "dynamicwaters.gui.sprayRules.weight.tooltip" : "dynamicwaters.gui.bankRules.weight.tooltip")));
+            setTooltip(Tooltip.create(Component.translatable(kind.spray() ? "dynamicwaters.gui.sprayRules.weight.tooltip"
+                    : kind == BankRuleList.WATER_EDGE ? "dynamicwaters.gui.bankRules.weight.waterEdge.tooltip"
+                    : "dynamicwaters.gui.bankRules.weight.tooltip")));
             updateMessage();
         }
 
@@ -363,7 +364,7 @@ final class RiverbankRuleEditScreen extends com.AdamNew.dynamicwaters.client.gui
                     BlockSwatch.draw(g, "minecraft:stone", x, y + 17, 16);
                     if (!none) BlockSwatch.draw(g, id, x, y + 1, 16);
                 } else {
-                    BlockSwatch.draw(g, "minecraft:grass_block", x, y + 17, 16);
+                    BlockSwatch.draw(g, kind == BankRuleList.WATER_EDGE ? "minecraft:clay" : "minecraft:grass_block", x, y + 17, 16);
                     if (!none) BlockSwatch.icon(g, id, x, y + 1);
                 }
             }
