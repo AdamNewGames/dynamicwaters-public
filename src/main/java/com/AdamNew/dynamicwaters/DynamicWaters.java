@@ -338,7 +338,7 @@ public class DynamicWaters {
         }
 
         private static void onPlayerLoginMessages(net.minecraft.world.entity.player.Player player) {
-            if (Platform.isModLoaded("tectonic")) {
+            if (Platform.isModLoaded("tectonic") && Config.DISABLE_TECTONIC_UNDERGROUND_RIVERS.get()) {
                 player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
                         "§a[Dynamic Waters] Tectonic underground rivers were automatically disabled for better performance."));
             }
