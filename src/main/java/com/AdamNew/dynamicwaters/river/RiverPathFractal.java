@@ -215,6 +215,68 @@ public class RiverPathFractal
         return m;
     }
 
+    /**
+     * The box round what nearestPointIn takes of the course from {@code from} to {@code to} blocks down it:
+     * {@code out[at .. at + 3]} is its least and greatest x and its least and greatest y.
+     */
+    public void boxIn(double from, double to, double[] out, int at)
+    {
+        final double[] w = walked();
+        final int lastSeg = w.length - 2;
+        double x0 = segments[0], x1 = x0, y0 = segments[1], y1 = y0;
+        if (lastSeg >= 0)
+        {
+            final int k0 = stretchStart(w, from, lastSeg), k1 = stretchEnd(w, to, k0, lastSeg);
+            x0 = y0 = Double.MAX_VALUE;
+            x1 = y1 = -Double.MAX_VALUE;
+            for (int k = k0; k <= k1; k++)
+            {
+                final double len = w[k + 1] - w[k];
+                final double dx = segments[2 * k + 2] - segments[2 * k], dy = segments[2 * k + 3] - segments[2 * k + 1];
+                for (int end = 0; end < 2; end++)
+                {
+                    final double t = end == 0 ? len > 0.0 ? Math.max(0.0, (from - w[k]) / len) : 0.0
+                        : len > 0.0 ? Math.min(1.0, (to - w[k]) / len) : 1.0;
+                    final double px = segments[2 * k] + t * dx, py = segments[2 * k + 1] + t * dy;
+                    x0 = Math.min(x0, px);
+                    x1 = Math.max(x1, px);
+                    y0 = Math.min(y0, py);
+                    y1 = Math.max(y1, py);
+                }
+            }
+        }
+        out[at] = x0;
+        out[at + 1] = x1;
+        out[at + 2] = y0;
+        out[at + 3] = y1;
+    }
+
+    /** The segment {@code from} blocks down the course lies on. */
+    private static int stretchStart(double[] walked, double from, int lastSeg)
+    {
+        int lo = 0, hi = lastSeg;
+        while (lo < hi)
+        {
+            final int mid = (lo + hi + 1) >>> 1;
+            if (walked[mid] <= from) lo = mid;
+            else hi = mid - 1;
+        }
+        return lo;
+    }
+
+    /** The segment a stretch that begins on segment {@code first} ends on, {@code to} blocks down the course. */
+    private static int stretchEnd(double[] walked, double to, int first, int lastSeg)
+    {
+        int lo = first, hi = lastSeg;
+        while (lo < hi)
+        {
+            final int mid = (lo + hi + 1) >>> 1;
+            if (walked[mid] < to) lo = mid;
+            else hi = mid - 1;
+        }
+        return lo;
+    }
+
     /** The distance from the box [x0, x1] x [y0, y1] to the box around the path's points; 0 where they meet. */
     public double boxGap(double x0, double x1, double y0, double y1)
     {
@@ -401,23 +463,7 @@ public class RiverPathFractal
             return (x - out[0]) * (x - out[0]) + (y - out[1]) * (y - out[1]);
         }
         // The segments the stretch covers: k0, on which it begins, to k1, on which it ends.
-        int lo = 0, hi = lastSeg;
-        while (lo < hi)
-        {
-            final int mid = (lo + hi + 1) >>> 1;
-            if (w[mid] <= from) lo = mid;
-            else hi = mid - 1;
-        }
-        final int k0 = lo;
-        lo = k0;
-        hi = lastSeg;
-        while (lo < hi)
-        {
-            final int mid = (lo + hi + 1) >>> 1;
-            if (w[mid] < to) lo = mid;
-            else hi = mid - 1;
-        }
-        final int k1 = lo;
+        final int k0 = stretchStart(w, from, lastSeg), k1 = stretchEnd(w, to, k0, lastSeg);
         double min = limitSq;
         int minK = -1;
         for (int g = k0 / GROUP; g * GROUP <= k1; g++)

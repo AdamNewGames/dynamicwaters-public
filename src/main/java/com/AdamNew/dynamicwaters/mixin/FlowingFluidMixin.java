@@ -21,7 +21,7 @@ import net.minecraft.core.Direction;
 @Mixin(FlowingFluid.class)
 public class FlowingFluidMixin {
     @Inject(method = "isWaterHole", at = @At("HEAD"), cancellable = true)
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*private void dynamicwaters_isWaterHole(BlockGetter level, BlockPos pos, BlockState state, BlockPos spreadPos, BlockState spreadState, CallbackInfoReturnable<Boolean> cir) {
     *///?} else {
     private void dynamicwaters_isWaterHole(BlockGetter level, net.minecraft.world.level.material.Fluid fluid, BlockPos pos, BlockState state, BlockPos spreadPos, BlockState spreadState, CallbackInfoReturnable<Boolean> cir) {
@@ -68,41 +68,15 @@ public class FlowingFluidMixin {
             return;
         }
 
-        boolean foundOcean = false;
-
-        if (level instanceof LevelReader levelReader) {
-            for (int dx = -2; dx <= 2; dx += 2) {
-                for (int dz = -2; dz <= 2; dz += 2) {
-                    BlockPos neighborPos = pos.offset(dx, 0, dz);
-                    if (levelReader.getFluidState(neighborPos).is(net.minecraft.tags.FluidTags.WATER) && HydrologyManager.isOceanBiome(levelReader.getBiome(neighborPos))) {
-                        foundOcean = true; break;
-                    }
-                }
-                if (foundOcean) break;
-            }
-        } else {
-            try {
-                if (com.AdamNew.dynamicwaters.platform.Platform.isClient()) {
-                    Object result = Class.forName("com.AdamNew.dynamicwaters.client.ClientOceanChecker")
-                            .getMethod("isOceanAtClient", net.minecraft.core.BlockPos.class)
-                            .invoke(null, pos);
-                    if (result instanceof Boolean && (Boolean) result) {
-                        foundOcean = true;
-                    }
-                }
-            } catch (Throwable t) {
-            }
-        }
-
         final boolean plumes = com.AdamNew.dynamicwaters.Config.RIVER_PLUMES.get();
-        if (foundOcean && state.isSource() && !plumes) {
+        if (state.isSource() && !plumes && dynamicwaters$oceanBeside(level, pos)) {
             cir.setReturnValue(Vec3.ZERO);
             return;
         }
 
         BlockPos globalPos = com.AdamNew.dynamicwaters.SableCompat.getGlobalBlockPos(level, pos);
         Vec3 riverFlow = HydrologyManager.getRiverFlow(globalPos.getX(), globalPos.getY(), globalPos.getZ(), (level instanceof net.minecraft.world.level.Level l) ? l : null);
-        if (foundOcean && state.isSource() && riverFlow.equals(Vec3.ZERO)) {
+        if (state.isSource() && plumes && riverFlow.equals(Vec3.ZERO) && dynamicwaters$oceanBeside(level, pos)) {
             cir.setReturnValue(Vec3.ZERO);
             return;
         }
@@ -126,5 +100,32 @@ public class FlowingFluidMixin {
             }
         } else {
         }
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static boolean dynamicwaters$oceanBeside(BlockGetter level, BlockPos pos) {
+        if (level instanceof LevelReader levelReader) {
+            for (int dx = -2; dx <= 2; dx += 2) {
+                for (int dz = -2; dz <= 2; dz += 2) {
+                    BlockPos neighborPos = pos.offset(dx, 0, dz);
+                    if (levelReader.getFluidState(neighborPos).is(net.minecraft.tags.FluidTags.WATER)
+                            && HydrologyManager.isOceanBiome(levelReader.getBiome(neighborPos))) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        try {
+            if (com.AdamNew.dynamicwaters.platform.Platform.isClient()) {
+                Object result = Class.forName("com.AdamNew.dynamicwaters.client.ClientOceanChecker")
+                        .getMethod("isOceanAtClient", net.minecraft.core.BlockPos.class)
+                        .invoke(null, pos);
+                return result instanceof Boolean && (Boolean) result;
+            }
+        } catch (Throwable t) {
+        }
+        return false;
     }
 }

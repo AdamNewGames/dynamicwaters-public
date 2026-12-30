@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.AdamNew.dynamicwaters.mixin.compat",
+  "compatibilityLevel": "${java}",
+  "refmap": "dynamicwaters.refmap.json",
+  "mixins": [
+    "CreateWaterWheelMixin",
+    "TurboColumnsMixin",
+    "TurboGeneratorMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

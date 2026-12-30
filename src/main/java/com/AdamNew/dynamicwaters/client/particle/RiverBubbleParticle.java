@@ -74,7 +74,7 @@ public class RiverBubbleParticle extends DWParticle {
         }
 
         @Override
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double vx, double vy, double vz,
                 net.minecraft.util.RandomSource random) {
         *///?} else {

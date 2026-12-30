@@ -8,6 +8,8 @@ public class WatershedPath {
 
     public static final double MAX_INFLUENCE = 70.0;
 
+    private static final double BROOK_INFLUENCE = 40.0, BROOK_WIDTH = 2.0;
+
     public static final int SHEER_DROP = 3;
     public static final int CLIFF_DROP = 6;
 
@@ -40,6 +42,13 @@ public class WatershedPath {
         return node >= 0 && node < f.length ? f[node] : -1;
     }
 
+    private boolean wornBack(int i) {
+        if (i + 1 >= segmentsTerrainY.length) return false;
+        final int drop = segmentsTerrainY[i + 1] - segmentsTerrainY[i];
+        return drop >= 0 && drop <= 1 && segmentsTerrainY[i] - segmentsY[i] <= WORN_OVER;
+    }
+    private static final int WORN_OVER = 3;
+
     private void gorges() {
         if (gorgeFaces != null) return;
         final int n = Math.min(validNodeCount, segmentsY.length);
@@ -47,12 +56,14 @@ public class WatershedPath {
         final int[] cg = new int[Math.max(n, 1)], cf = new int[Math.max(n, 1)];
         java.util.Arrays.fill(f, -1);
         java.util.Arrays.fill(cf, -1);
+        final boolean tunnels = Config.MOUNTAIN_RIVER_TUNNELS.get();
         for (int i = n - 2; i >= 0; i--) {
+            if (tunnels && HydrologyManager.roofedNode(this, i)) continue;
             final int rise = segmentsY[i + 1] - segmentsY[i];
             if (rise >= com.AdamNew.dynamicwaters.terrain.BasinTile.TALL_FALL_MIN) {
                 g[i] = rise;
                 f[i] = i;
-            } else if (rise == 0) {
+            } else if (rise == 0 || g[i + 1] > 0 && !isFall(segmentsY, i) && (i == 0 && hitMainRiver || wornBack(i))) {
                 g[i] = g[i + 1];
                 f[i] = f[i + 1];
             }
@@ -174,7 +185,7 @@ public class WatershedPath {
     public int validNodeCount;
     public boolean intersectionsResolved = true;
     public final double minX, maxX, minZ, maxZ;
-    private final double queryMargin;
+    private final double queryMargin, widest;
 
     private final double[] curvature;
     private final double[] slope;
@@ -234,7 +245,8 @@ public class WatershedPath {
         this.maxX = txMax;
         this.minZ = tzMin;
         this.maxZ = tzMax;
-        this.queryMargin = maxWidth + MAX_INFLUENCE;
+        this.widest = maxWidth;
+        this.queryMargin = maxWidth + (maxWidth <= BROOK_WIDTH ? BROOK_INFLUENCE : MAX_INFLUENCE);
 
         this.curvature = new double[nodeCount];
         this.slope = new double[nodeCount];
@@ -277,6 +289,10 @@ public class WatershedPath {
     }
 
     private static final double BOX_MARGIN = 1.0E-3;
+
+    public double widest() {
+        return widest;
+    }
 
     public double nodeBoxDistSq(double x, double z) {
         if (validNodeCount > nodeCount) return 0.0;

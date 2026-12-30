@@ -9,7 +9,7 @@ public final class Cycles {
     }
 
     public static <T> CycleButton.Builder<T> of(Function<T, Component> names, T initial) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*return CycleButton.builder(names, initial);
         *///?} else {
         return CycleButton.<T>builder(names).withInitialValue(initial);
@@ -17,7 +17,7 @@ public final class Cycles {
     }
 
     public static CycleButton.Builder<Boolean> bool(Component on, Component off, boolean initial) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*return CycleButton.booleanBuilder(on, off, initial);
         *///?} else {
         return CycleButton.booleanBuilder(on, off).withInitialValue(initial);

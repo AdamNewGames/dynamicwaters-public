@@ -121,7 +121,7 @@ public final class WaterPlant {
         final BlockState state;
         final boolean ownState = raw.contains("[");
         try {
-            //? if >=26 {
+            //? if >=1.21.11 {
             /*state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, raw, false).blockState();
             *///?} else {
             state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), raw, false).blockState();

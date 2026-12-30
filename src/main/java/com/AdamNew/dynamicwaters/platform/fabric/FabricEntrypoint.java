@@ -64,7 +64,10 @@ public class FabricEntrypoint implements ModInitializer {
 
 		addRiverSpawns();
 
-		ServerLifecycleEvents.SERVER_STARTING.register(server -> DynamicWaters.onServerAboutToStart());
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+			DynamicWaters.onServerAboutToStart();
+			DynamicWaters.onServerStartPrepared(server);
+		});
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			DynamicWaters.onServerStarting();
 			DynamicWaters.onServerStarted(server);

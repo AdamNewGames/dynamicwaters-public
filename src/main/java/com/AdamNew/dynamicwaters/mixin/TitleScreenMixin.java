@@ -1,7 +1,7 @@
 package com.AdamNew.dynamicwaters.mixin;
 
 import net.minecraft.client.gui.screens.TitleScreen;
-//? if <26 {
+//? if <1.21.11 {
 import net.minecraft.client.renderer.CubeMap;
 import net.minecraft.client.renderer.PanoramaRenderer;
 //?}
@@ -18,8 +18,12 @@ import com.AdamNew.dynamicwaters.DynamicWaters;
 
 @Mixin(TitleScreen.class)
 public class TitleScreenMixin {
-    //? if >=26 {
-    /*    @Inject(method = "extractRenderState", at = @At("HEAD"))
+    //? if >=1.21.11 {
+    /*    //? if >=26 {
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
+    //?} else {
+    @Inject(method = "render", at = @At("HEAD"))
+    //?}
     private void onRenderPanorama(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         com.AdamNew.dynamicwaters.client.gui.ConfigLab.open((TitleScreen) (Object) this);
         if (Config.CUSTOM_MAIN_MENU_PANORAMA != null && Config.CUSTOM_MAIN_MENU_PANORAMA.get()) {
@@ -30,7 +34,7 @@ public class TitleScreenMixin {
     private static PanoramaRenderer DYNAMIC_WATERS_PANORAMA;
     //?}
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     //?} else if >=1.20.5 {
     @Inject(method = {"renderPanorama", "m_280039_"}, at = @At("HEAD"), cancellable = true)
     private void onRenderPanorama(net.minecraft.client.gui.GuiGraphics graphics, float partialTick, CallbackInfo ci) {

@@ -22,7 +22,7 @@ public record FractalRiverFunction(DensityFunction delegate) implements DensityF
         delegate.fillArray(array, provider);
     }
 
-    //? if >=26 {
+    //? if >=26.2 {
     /*@Override
     public DensityFunction mapChildren(Visitor visitor) {
         return new FractalRiverFunction(visitor.apply(delegate));

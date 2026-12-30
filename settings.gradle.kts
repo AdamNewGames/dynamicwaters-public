@@ -25,6 +25,8 @@ stonecutter {
 			loaders.forEach { version("$version-$it", version).buildscript = "build.$it.gradle.kts" }
 
 		match("26.2", "neoforge", "fabric")
+		match("26.1.2", "neoforge", "fabric")
+		match("1.21.11", "neoforge", "fabric")
 		match("1.21.1", "neoforge", "fabric")
 		match("1.20.1", "forge", "fabric")
 

@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-//? if >=26 {
+//? if >=1.21.11 {
 /*@Mixin(net.minecraft.client.renderer.fog.environment.WaterFogEnvironment.class)
 public class FogRendererMixin {
     @Inject(method = "setupFog", at = @At("TAIL"))

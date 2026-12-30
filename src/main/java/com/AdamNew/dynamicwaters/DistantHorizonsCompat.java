@@ -14,7 +14,7 @@ public final class DistantHorizonsCompat {
 
     private static final class Last {
         int x = Integer.MIN_VALUE, z, cell;
-        int[] water;
+        int[] left;
     }
 
     private static final ThreadLocal<Last> LAST = ThreadLocal.withInitial(Last::new);
@@ -48,16 +48,15 @@ public final class DistantHorizonsCompat {
         return f.get(owner);
     }
 
-    private static int[] water(Object[] params, int x, int z, byte detail, int ground) {
+    private static int[] left(Object[] params, int x, int z, byte detail, int ground) {
         final Last last = LAST.get();
         final int cell = 1 << Math.max(0, Math.min(detail, 12));
-        if (last.x == x && last.z == z && last.cell == cell) return last.water;
+        if (last.x == x && last.z == z && last.cell == cell) return last.left;
         last.x = x;
         last.z = z;
         last.cell = cell;
-        last.water = HydrologyManager.roughWater((Level) params[0], (ChunkGenerator) params[1], (RandomState) params[2],
-                x, z, cell, ground);
-        return last.water;
+        last.left = FarLand.column((Level) params[0], (ChunkGenerator) params[1], (RandomState) params[2], x, z, cell, ground);
+        return last.left;
     }
 
     private static boolean on(Object[] params) {
@@ -77,8 +76,8 @@ public final class DistantHorizonsCompat {
     public static int waterHeight(Object[] params, int waterHeight, int surface, int x, int z, byte detail) {
         if (!on(params)) return waterHeight;
         final int floor = ((Level) params[0]).getMinBuildHeight();
-        final int[] w = water(params, x, z, detail, surface + floor - 1);
-        if (w == null) return waterHeight;
+        final int[] w = left(params, x, z, detail, surface + floor - 1);
+        if (w == null || w[1] == FarLand.DRY) return waterHeight;
         final int top = w[1] + 1 - floor;
         return waterHeight == NO_WATER ? top : Math.max(waterHeight, top);
     }
@@ -86,8 +85,7 @@ public final class DistantHorizonsCompat {
     public static int surfaceHeight(Object[] params, int surface, int x, int z, byte detail) {
         if (!on(params)) return surface;
         final int floor = ((Level) params[0]).getMinBuildHeight();
-        final int[] w = water(params, x, z, detail, surface + floor - 1);
-        if (w == null) return surface;
-        return Math.max(1, Math.min(surface, w[0] + 1 - floor));
+        final int[] w = left(params, x, z, detail, surface + floor - 1);
+        return w == null ? surface : Math.max(1, w[0] + 1 - floor);
     }
 }

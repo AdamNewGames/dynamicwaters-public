@@ -65,7 +65,7 @@ public abstract class DWScreen extends Screen {
         net.minecraft.client.Minecraft.getInstance().getWindow().setGuiScale(gameScale());
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*@Override
     public void resize(int width, int height) {
         takeScale();
@@ -90,6 +90,15 @@ public abstract class DWScreen extends Screen {
         //?}
     }
 
+    public final void tooltip(net.minecraft.client.gui.GuiGraphics graphics, java.util.List<net.minecraft.util.FormattedCharSequence> lines,
+            int mouseX, int mouseY) {
+        //? if >=1.21.11 {
+        /*graphics.setTooltipForNextFrame(lines, mouseX, mouseY);
+        *///?} else {
+        setTooltipForNextRenderPass(lines);
+        //?}
+    }
+
     //? if >=26 {
     /*    @Override
     public final void extractBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -103,23 +112,15 @@ public abstract class DWScreen extends Screen {
     @Override
     public final void extractRenderState(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         render(graphics, mouseX, mouseY, partialTick);
-        if (tooltip != null) {
-            graphics.setTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
-            tooltip = null;
-        }
-    }
-
-    private java.util.List<net.minecraft.util.FormattedCharSequence> tooltip;
-
-    public void setTooltipForNextRenderPass(java.util.List<net.minecraft.util.FormattedCharSequence> lines) {
-        this.tooltip = lines;
     }
 
     public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
+    *///?}
 
-    private net.minecraft.client.input.MouseButtonEvent click;
+    //? if >=1.21.11 {
+    /*    private net.minecraft.client.input.MouseButtonEvent click;
     private boolean doubleClick;
 
     @Override

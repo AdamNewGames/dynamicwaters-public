@@ -144,7 +144,7 @@ public final class SeasonsCompat {
             final BlockPos at = k == 0 ? pos : pos.offset(k == 1 ? LAND_REACH : k == 2 ? -LAND_REACH : 0, 0,
                     k == 3 ? LAND_REACH : k == 4 ? -LAND_REACH : 0);
             final Holder<Biome> biome = level.getBiome(at);
-            if (biome.is(BiomeTags.IS_RIVER) || biome.is(BiomeTags.IS_OCEAN)) continue;
+            if (biome.is(BiomeTags.IS_RIVER) || RiverBiomeRules.gives(biome) || biome.is(BiomeTags.IS_OCEAN)) continue;
             if (!wintry(biome, term)) return false;
             land = true;
         }

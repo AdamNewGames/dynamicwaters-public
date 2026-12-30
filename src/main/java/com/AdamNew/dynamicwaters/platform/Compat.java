@@ -11,7 +11,7 @@ public final class Compat {
     private static final int SNOW_LINE_SEA = 63;
 
     public static boolean coldEnoughToSnow(net.minecraft.world.level.biome.Biome biome, BlockPos pos) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*return biome.coldEnoughToSnow(pos, SNOW_LINE_SEA);
         *///?} else {
         return biome.coldEnoughToSnow(pos);
@@ -19,7 +19,7 @@ public final class Compat {
     }
 
     public static boolean warmEnoughToRain(net.minecraft.world.level.biome.Biome biome, BlockPos pos) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*return biome.warmEnoughToRain(pos, SNOW_LINE_SEA);
         *///?} else {
         return biome.warmEnoughToRain(pos);
@@ -28,7 +28,7 @@ public final class Compat {
 
     public static net.minecraft.world.level.biome.Biome.Precipitation precipitationAt(
             net.minecraft.world.level.biome.Biome biome, BlockPos pos) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*return biome.getPrecipitationAt(pos, SNOW_LINE_SEA);
         *///?} else {
         return biome.getPrecipitationAt(pos);
@@ -36,7 +36,7 @@ public final class Compat {
     }
 
     public static net.minecraft.server.level.ServerLevel level(net.minecraft.server.level.ServerPlayer player) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*return player.level();
         *///?} else {
         return player.serverLevel();
@@ -44,7 +44,7 @@ public final class Compat {
     }
 
     public static boolean hasPermission(net.minecraft.commands.CommandSourceStack source, int level) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*return source.permissions().hasPermission(new net.minecraft.server.permissions.Permission.HasCommandLevel(
                 net.minecraft.server.permissions.PermissionLevel.byId(level)));
         *///?} else {

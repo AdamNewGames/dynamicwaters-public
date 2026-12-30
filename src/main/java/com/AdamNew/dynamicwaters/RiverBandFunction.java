@@ -32,7 +32,7 @@ public record RiverBandFunction(DensityFunction input, double band, double out) 
         for (int i = 0; i < array.length; i++) array[i] = moved(array[i]);
     }
 
-    //? if >=26 {
+    //? if >=26.2 {
     /*@Override
     public DensityFunction mapChildren(Visitor visitor) {
         return new RiverBandFunction(visitor.apply(input), band, out);

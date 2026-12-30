@@ -136,7 +136,7 @@ public class ModernBetaChunkGeneratorMixin {
         com.AdamNew.dynamicwaters.LakeHollows.clearChunkGround();
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*@Inject(method = "applyCarvers", at = @At("HEAD"), remap = false)
     private void dynamicwaters$saveHeightsBeforeCarvers(WorldGenRegion level, long seed, RandomState randomState, net.minecraft.world.level.biome.BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunk, CallbackInfo ci) {
         dynamicwaters$beforeCarvers(level, chunk, true);

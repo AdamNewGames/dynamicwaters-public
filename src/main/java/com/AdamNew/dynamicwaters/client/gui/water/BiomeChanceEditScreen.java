@@ -72,15 +72,18 @@ final class BiomeChanceEditScreen extends com.AdamNew.dynamicwaters.client.gui.D
     }
 
     private List<String> biomes() {
+        return split(biomesText);
+    }
+
+    static List<String> split(String text) {
         final List<String> out = new ArrayList<>();
-        for (String b : biomesText.trim().split("\\s+")) {
+        for (String b : text.trim().split("\\s+")) {
             if (!b.isEmpty()) out.add(b);
         }
         return out;
     }
 
-    private boolean biomesOk() {
-        final List<String> list = biomes();
+    static boolean written(List<String> list) {
         if (list.isEmpty()) return false;
         for (String b : list) {
             if (b.equals("*")) continue;
@@ -89,6 +92,10 @@ final class BiomeChanceEditScreen extends com.AdamNew.dynamicwaters.client.gui.D
             if (!n.contains(":") || ResourceLocation.tryParse(n) == null) return false;
         }
         return true;
+    }
+
+    private boolean biomesOk() {
+        return written(biomes());
     }
 
     private void updateSave() {

@@ -29,11 +29,12 @@ public final class RiverChance {
         }
     }
 
-    public record Rule(List<String> biomes, float[] chances) {
+    public record Rule(List<String> biomes, float[] chances) implements BiomeRule {
         public float chance(Kind kind) {
             return chances[kind.ordinal()];
         }
 
+        @Override
         public String text() {
             final StringBuilder s = new StringBuilder(String.join(" ", biomes)).append(" ->");
             for (Kind k : Kind.values()) {

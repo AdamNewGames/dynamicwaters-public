@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 import net.minecraft.world.level.levelgen.feature.WeightedPlacedFeature;
 import net.minecraft.world.level.levelgen.feature.configurations.RandomFeatureConfiguration;
-//? if <26 {
+//? if <1.21.11 {
 import net.minecraft.world.level.levelgen.feature.configurations.RandomPatchConfiguration;
 //?}
 import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider;
@@ -96,7 +96,7 @@ public final class BiomeTrees {
     }
 
     private static double tries(Holder<PlacedFeature> placed) {
-        //? if <26 {
+        //? if <1.21.11 {
         try {
             if (placed.value().feature().value().config() instanceof RandomPatchConfiguration patch) {
                 return Math.max(1, patch.tries());
@@ -178,7 +178,7 @@ public final class BiomeTrees {
             return;
         }
         if (o instanceof WeightedPlacedFeature weighted) {
-            //? if >=26 {
+            //? if >=26.2 {
             /*walk(weighted.feature(), w, depth);
             *///?} else {
             walk(weighted.feature, w, depth);
@@ -204,7 +204,7 @@ public final class BiomeTrees {
         if (o instanceof RandomFeatureConfiguration random) {
             final double outer = w.weight;
             double rest = 1.0;
-            //? if >=26 {
+            //? if >=26.2 {
             /*for (WeightedPlacedFeature f : random.features()) {
                 w.weight = outer * rest * f.chance();
                 walk(f.feature(), w, depth + 1);

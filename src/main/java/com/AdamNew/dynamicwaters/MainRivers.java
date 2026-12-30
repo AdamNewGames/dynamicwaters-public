@@ -19,9 +19,10 @@ import com.AdamNew.dynamicwaters.river.RiverGraphEdge;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentHashMap.KeySetView;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.util.Mth;
@@ -76,7 +77,10 @@ public final class MainRivers
         return queryRadius();
     }
 
-    private static final ExecutorService PREFETCH_POOL = Executors.newFixedThreadPool(2, new ThreadFactory()
+    private static final int PREFETCH_THREADS = 2, LOADING_THREADS = 6;
+
+    private static final ThreadPoolExecutor PREFETCH_POOL = new ThreadPoolExecutor(PREFETCH_THREADS, PREFETCH_THREADS, 0L,
+        TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(), new ThreadFactory()
     {
         private final AtomicInteger count = new AtomicInteger();
 
@@ -109,6 +113,13 @@ public final class MainRivers
         return clears;
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger changes = new java.util.concurrent.atomic.AtomicInteger();
+
+    public static int changes()
+    {
+        return changes.get();
+    }
+
     public static void clearCaches()
     {
         clears++;
@@ -120,6 +131,8 @@ public final class MainRivers
         building = new ConcurrentHashMap<>();
         longs = new Longs();
         inFlight = ConcurrentHashMap.newKeySet();
+        changes.incrementAndGet();
+        LowlandLevels.forget();
     }
 
     public static void prefetchAround(int blockX, int blockZ,
@@ -129,29 +142,71 @@ public final class MainRivers
 
         final int homeRx = Math.floorDiv(blockX, REGION_SIZE);
         final int homeRz = Math.floorDiv(blockZ, REGION_SIZE);
-        final ConcurrentHashMap<Long, List<RiverGraphEdge>> cache = regionCache;
         final int radius = queryRadius();
+        begin(homeRx - radius, homeRz - radius, homeRx + radius, homeRz + radius, generator, level, randomState);
+    }
 
-        for (int drx = -radius; drx <= radius; drx++)
+    public static void begin(int rx0, int rz0, int rx1, int rz1,
+        ChunkGenerator generator, LevelHeightAccessor level, RandomState randomState)
+    {
+        if (!com.AdamNew.dynamicwaters.Config.dynamicNormalRivers() || !HydrologyManager.terrainRivers()) return;
+
+        final ConcurrentHashMap<Long, List<RiverGraphEdge>> cache = regionCache;
+        final ConcurrentHashMap<Long, CompletableFuture<List<RiverGraphEdge>>> builds = building;
+        final KeySetView<Long, Boolean> queued = inFlight;
+        for (int x = rx0; x <= rx1; x++)
         {
-            for (int drz = -radius; drz <= radius; drz++)
+            for (int z = rz0; z <= rz1; z++)
             {
-                final int rx = homeRx + drx, rz = homeRz + drz;
+                final int rx = x, rz = z;
                 final long key = regionKey(rx, rz);
-                if (cache.containsKey(key)) continue;
-                if (!inFlight.add(key)) continue;
+                if (cache.containsKey(key) || builds.containsKey(key)) continue;
+                if (!queued.add(key)) continue;
 
                 PREFETCH_POOL.submit(() -> {
                     try
                     {
-                        getRegion(rx, rz, generator, level, randomState);
+                        if (!builds.containsKey(key)) getRegion(rx, rz, generator, level, randomState);
                     }
                     finally
                     {
-                        inFlight.remove(key);
+                        queued.remove(key);
                     }
                 });
             }
+        }
+    }
+
+    static void loading(boolean on)
+    {
+        if (on)
+        {
+            PREFETCH_POOL.setMaximumPoolSize(LOADING_THREADS);
+            PREFETCH_POOL.setCorePoolSize(LOADING_THREADS);
+        }
+        else
+        {
+            PREFETCH_POOL.setCorePoolSize(PREFETCH_THREADS);
+            PREFETCH_POOL.setMaximumPoolSize(PREFETCH_THREADS);
+        }
+    }
+
+    public static void buildRegions(int rx0, int rz0, int rx1, int rz1,
+        ChunkGenerator generator, LevelHeightAccessor level, RandomState randomState)
+    {
+        final ConcurrentHashMap<Long, List<RiverGraphEdge>> cache = regionCache;
+        final ConcurrentHashMap<Long, CompletableFuture<List<RiverGraphEdge>>> builds = building;
+        for (int rz = rz0; rz <= rz1; rz++)
+        {
+            for (int rx = rx0; rx <= rx1; rx++)
+            {
+                final long key = regionKey(rx, rz);
+                if (!cache.containsKey(key) && !builds.containsKey(key)) getRegion(rx, rz, generator, level, randomState);
+            }
+        }
+        for (int rz = rz0; rz <= rz1; rz++)
+        {
+            for (int rx = rx0; rx <= rx1; rx++) getRegion(rx, rz, generator, level, randomState);
         }
     }
 
@@ -204,8 +259,16 @@ public final class MainRivers
         try
         {
             HydrologyManager.setGeneratingRivers(true);
-            final RiverNetworkBuilder.Raw own = grow(rivers, ground, far, rx, rz, generator, randomState);
             final int rings = RiverNetworkBuilder.neighbourRings(REGION_SIZE);
+
+            for (int dx = -rings; dx <= rings; dx++)
+            {
+                for (int dz = -rings; dz <= rings; dz++)
+                {
+                    if (!rivers.containsKey(regionKey(rx + dx, rz + dz))) grow(rivers, ground, far, rx + dx, rz + dz, generator, randomState);
+                }
+            }
+            final RiverNetworkBuilder.Raw own = grow(rivers, ground, far, rx, rz, generator, randomState);
             final RiverNetworkBuilder.Raw[] around = new RiverNetworkBuilder.Raw[(2 * rings + 1) * (2 * rings + 1) - 1];
             int n = 0;
             for (int dx = -rings; dx <= rings; dx++)
@@ -389,6 +452,7 @@ public final class MainRivers
             {
                 p.insert(edge);
             }
+            changes.incrementAndGet();
             cache.put(key, edges);
             return edges;
         }
@@ -411,13 +475,7 @@ public final class MainRivers
         final ConcurrentHashMap<Long, List<RiverGraphEdge>> cache = regionCache;
         final BuiltRound last = BUILT_ROUND.get();
         if (last.cache == cache && last.rx == homeRx && last.rz == homeRz && last.radius == radius) return;
-        for (int drx = -radius; drx <= radius; drx++)
-        {
-            for (int drz = -radius; drz <= radius; drz++)
-            {
-                getRegion(homeRx + drx, homeRz + drz, generator, level, randomState);
-            }
-        }
+        buildRegions(homeRx - radius, homeRz - radius, homeRx + radius, homeRz + radius, generator, level, randomState);
         if (generator == null || randomState == null) return;
         last.cache = cache;
         last.rx = homeRx;

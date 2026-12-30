@@ -89,9 +89,9 @@ final class Flat {
 
         abstract void draw(GuiGraphics graphics, Font font, boolean lit);
 
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*@Override
-        protected void extractContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         *///?} else {
         @Override
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {

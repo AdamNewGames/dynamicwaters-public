@@ -14,13 +14,13 @@ import net.minecraft.world.phys.Vec3;
 
 public class SpawningEvents {
     public static WeightedRandomList<MobSpawnSettings.SpawnerData> riverSpawns(LevelAccessor level, BlockPos pos, MobCategory category) {
-        if (level == null) return null;
-
+        if (!(level instanceof net.minecraft.world.level.Level mcLevel)) return null;
+        if (!HydrologyManager.mayRunAt(mcLevel, pos.getY()) && !com.AdamNew.dynamicwaters.FlowZones.any(mcLevel)) return null;
         if (!level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)) return null;
 
-        net.minecraft.world.level.Level mcLevel = level instanceof net.minecraft.world.level.Level ? (net.minecraft.world.level.Level) level : null;
         Vec3 flow = HydrologyManager.getRiverFlow(pos.getX(), pos.getY(), pos.getZ(), mcLevel);
-        if (!flow.equals(Vec3.ZERO)) {
+
+        if (!flow.equals(Vec3.ZERO) && !com.AdamNew.dynamicwaters.RiverBiomeRules.gives(level.getBiome(pos))) {
             try {
                 Holder<Biome> riverBiome = level.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.RIVER);
 

@@ -45,7 +45,7 @@ public final class RiverLogs {
     }
 
     private static boolean lowlandWanted() {
-        return Config.RIVER_SPLITS.get().chance > 0.0 && Config.dynamicNormalRivers() && !Config.NORMAL_RIVER_TUNNELS.get();
+        return Config.RIVER_SPLITS.get().chance > 0.0 && Config.dynamicNormalRivers() && !Config.oldRiverTunnels();
     }
 
     public static boolean wanted(WorldGenLevel level) {

@@ -53,6 +53,10 @@ public class DynamicWaters {
         if (!Platform.isClient()) TerrainPreset.logRecommended();
     }
 
+    public static void onServerStartPrepared(net.minecraft.server.MinecraftServer server) {
+        RiverBiomeRules.prepare(server);
+    }
+
     public static void onLevelLoad(net.minecraft.server.level.ServerLevel level) {
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             HydrologyManager.setTerrainRivers(HydrologyManager.routesOn(level.getChunkSource().getGenerator()));
@@ -113,6 +117,7 @@ public class DynamicWaters {
     }
 
     public static void onServerStarted(net.minecraft.server.MinecraftServer server) {
+        HydrologyManager.worldLoaded();
         com.AdamNew.dynamicwaters.async.MountainRiverScheduler.startPreWarm(server, server.overworld());
         final String labTiles = System.getProperty("dynamicwaters.labTiles");
         if (labTiles != null) HydrologyManager.labBuildTiles(labTiles, server.overworld());
@@ -221,6 +226,7 @@ public class DynamicWaters {
     }
 
     public static void onServerStopped() {
+        HydrologyManager.worldLoaded();
         com.AdamNew.dynamicwaters.async.MountainRiverScheduler.stop();
         LivingCurrent.forget();
     }
@@ -260,7 +266,6 @@ public class DynamicWaters {
 
         public static void onPlayerLogin(net.minecraft.world.entity.player.Player player) {
             syncPlayerRegions(player);
-            onPlayerLoginMessages(player);
             onPlayerJoin(player);
         }
 
@@ -337,13 +342,6 @@ public class DynamicWaters {
             }
         }
 
-        private static void onPlayerLoginMessages(net.minecraft.world.entity.player.Player player) {
-            if (Platform.isModLoaded("tectonic")) {
-                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                        "§a[Dynamic Waters] Tectonic underground rivers were automatically disabled for better performance."));
-            }
-        }
-
         public static void onPlayerLogout(net.minecraft.world.entity.player.Player player) {
             SENT_REGIONS.remove(player.getUUID());
             SENT_LOWLAND_REGIONS.remove(player.getUUID());
@@ -385,6 +383,33 @@ public class DynamicWaters {
     public record BuiltInPack(String folder, String title) {
     }
 
+    private static int release(String version) {
+        final java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,5})\\.(\\d{1,3})(?!\\d).*").matcher(version);
+        return m.matches() ? Integer.parseInt(m.group(1)) * 1000 + Integer.parseInt(m.group(2)) : -1;
+    }
+
+    static String tectonicPack(String version) {
+        final int release = release(version);
+        if (release >= 3000) return version.contains("beta") || version.contains("alpha") ? null : "dynamicwaters_tectonic";
+        return release >= 2001 ? "dynamicwaters_tectonic2" : null;
+    }
+
+    static String larionPack(String version) {
+        return release(version) >= 3007 ? "dynamicwaters_larion" : null;
+    }
+
+    private static void addFor(java.util.List<BuiltInPack> packs, String mod, String name,
+                               java.util.function.UnaryOperator<String> packOf) {
+        if (!Platform.isModLoaded(mod)) return;
+        final String version = Platform.modVersion(mod), folder = packOf.apply(version);
+        if (folder != null) {
+            packs.add(new BuiltInPack(folder, "Dynamic Waters " + name + " Compat"));
+        } else {
+            com.mojang.logging.LogUtils.getLogger().warn("Dynamic Waters: no compat pack for {} {} - its own river valleys"
+                    + " stay in the land. A newer version of {} is supported.", name, version, name);
+        }
+    }
+
     public static java.util.List<BuiltInPack> builtInPacks() {
         if (Config.vanillaNormalRivers()) {
             com.mojang.logging.LogUtils.getLogger().info(
@@ -394,12 +419,12 @@ public class DynamicWaters {
         final java.util.List<BuiltInPack> packs = new java.util.ArrayList<>();
 
         if (!Platform.isModLoaded("mr_lithosphere")) packs.add(new BuiltInPack("dynamicwaters_rivers", "Dynamic Waters Rivers Override"));
-        if (Platform.isModLoaded("tectonic")) packs.add(new BuiltInPack("dynamicwaters_tectonic", "Dynamic Waters Tectonic Compat"));
+        addFor(packs, "tectonic", "Tectonic", DynamicWaters::tectonicPack);
 
         if (Platform.isModLoaded("mr_lithosphere")) packs.add(new BuiltInPack("dynamicwaters_lithosphere", "Dynamic Waters Lithosphere Compat"));
 
         if (Platform.isModLoaded("abridged")) packs.add(new BuiltInPack("dynamicwaters_abridged", "Dynamic Waters Abridged Compat"));
-        if (Platform.isModLoaded("larion")) packs.add(new BuiltInPack("dynamicwaters_larion", "Dynamic Waters Larion Compat"));
+        addFor(packs, "larion", "Larion", DynamicWaters::larionPack);
         return packs;
     }
 
@@ -601,7 +626,7 @@ public class DynamicWaters {
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§fIf you encounter any bugs, crashes, or have suggestions, please join our Discord server:"));
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§9§nhttps://discord.gg/s6XMKJtEN5")
                     .withStyle(style -> style
-                            //? if >=26 {
+                            //? if >=1.21.11 {
                             /*.withClickEvent(new ClickEvent.OpenUrl(java.net.URI.create("https://discord.gg/s6XMKJtEN5")))
                             *///?} else {
                             .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, "https://discord.gg/s6XMKJtEN5"))

@@ -279,7 +279,7 @@ public class IceFloe extends Entity {
         return false;
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*@Override
     public boolean hurtServer(net.minecraft.server.level.ServerLevel level, DamageSource source, float amount) {
         if (isInvulnerableToBase(source)) return false;

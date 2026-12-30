@@ -94,8 +94,10 @@ public final class RiverOxbows {
                 }
             }
         }
-        if (at == null || best >= BANK) return;
+        if (at == null) return;
         final int water = seaLevel - 1;
+        result.rock(best, water, 0.0);
+        if (best >= BANK) return;
         if (best < 0.0) {
             final double hw = Math.max(0.5, widthAt(at, x, z));
             final double t = Mth.clamp(1.0 + best / hw, 0.0, 1.0);

@@ -71,6 +71,7 @@ legacyForge {
 mixin {
 	add(sourceSets.main.get(), "${prop("mod.id")}.refmap.json")
 	config("${prop("mod.id")}.mixins.json")
+	config("${prop("mod.id")}.compat.mixins.json")
 }
 
 repositories {
@@ -92,6 +93,13 @@ sourceSets {
 		resources.srcDir(
 			"${rootDir}/versions/datagen/${sc.current.version}/src/main/generated"
 		)
+	}
+}
+
+tasks.named<ProcessResources>("processResources") {
+	from(rootProject.file("src/main/resources/aw/${sc.current.version}.cfg")) {
+		into("META-INF")
+		rename { "accesstransformer.cfg" }
 	}
 }
 

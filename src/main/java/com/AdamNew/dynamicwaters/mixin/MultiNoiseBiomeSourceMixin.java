@@ -36,6 +36,11 @@ public class MultiNoiseBiomeSourceMixin implements RiverBiomeSource {
         return found;
     }
 
+    @Override
+    public void dynamicwaters$forgetRiverBiomes() {
+        dynamicwaters$riverBiomes = null;
+    }
+
     @Unique
     private static final float DYNAMICWATERS_FROZEN_BELOW = 0.15f;
 
@@ -127,20 +132,24 @@ public class MultiNoiseBiomeSourceMixin implements RiverBiomeSource {
                             && !HydrologyManager.riverSplitLand(worldX, worldZ)
                             && (info.edge().inland() || !HydrologyManager.seaTakesRiverBiome(worldX, worldZ,
                                     HydrologyManager.getGlobalGenerator(), HydrologyManager.getGlobalRandomState()))) {
+                        final Holder<Biome> byLand = rivers.byLand() ? rivers.forLand(com.AdamNew.dynamicwaters.RiverBiomeRules.land(
+                                (MultiNoiseBiomeSource) (Object) this, x, z, sampler)) : null;
                         final Holder<Biome> river;
-                        if (rivers.ownRivers()) {
+                        if (byLand != null) {
+                            river = byLand;
+                        } else if (rivers.ownRivers()) {
                             river = rivers.at(com.AdamNew.dynamicwaters.terrain.PointMemo.climate(
                                     HydrologyManager.getGlobalRandomState(), x, Math.floorDiv(HydrologyManager.getSeaLevel(), 4), z));
                         } else {
                             river = rivers.frozen() != null && dynamicwaters$coldLand(x, z, sampler) ? rivers.frozen() : rivers.river();
                         }
-                        answer = river;
+                        if (river != null) answer = river;
                         if (terraced && info.edge().raised()) {
                             final double[] along = new double[3];
                             info.edge().fractal().nearestPointAlong(worldX, worldZ, along);
                             top += info.edge().raiseAt(along[2]);
                         }
-                        if (worldY <= top) cir.setReturnValue(river);
+                        if (river != null && worldY <= top) cir.setReturnValue(river);
                     }
                 } finally {
                     HydrologyManager.setGeneratingRivers(false);
@@ -152,7 +161,7 @@ public class MultiNoiseBiomeSourceMixin implements RiverBiomeSource {
 
     @Inject(method = "getNoiseBiome", at = @At("RETURN"), cancellable = true)
     private void dynamicwaters$surfaceBiomeInGorges(int x, int y, int z, net.minecraft.world.level.biome.Climate.Sampler sampler, CallbackInfoReturnable<Holder<Biome>> cir) {
-        if (com.AdamNew.dynamicwaters.Config.NORMAL_RIVER_TUNNELS.get() || !com.AdamNew.dynamicwaters.Config.dynamicNormalRivers()) {
+        if (com.AdamNew.dynamicwaters.Config.oldRiverTunnels() || !com.AdamNew.dynamicwaters.Config.dynamicNormalRivers()) {
             return;
         }
         final Holder<Biome> found = cir.getReturnValue();

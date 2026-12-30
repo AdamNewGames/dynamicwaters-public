@@ -14,4 +14,9 @@ public abstract class ClimateSamplerMixin {
         final Climate.TargetPoint read = PointMemo.sampleFor((Climate.Sampler) (Object) this, x, y, z);
         if (read != null) cir.setReturnValue(read);
     }
+
+    @Inject(method = "findSpawnPosition", at = @At("RETURN"))
+    private void dynamicwaters$spawnFound(CallbackInfoReturnable<net.minecraft.core.BlockPos> cir) {
+        com.AdamNew.dynamicwaters.HydrologyManager.spawnFound((Climate.Sampler) (Object) this, cir.getReturnValue());
+    }
 }

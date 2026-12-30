@@ -42,7 +42,8 @@ public final class RiverCaves {
     }
 
     public static void dress(WorldGenLevel level, ChunkAccess chunk) {
-        if (!Config.MOUNTAIN_RIVER_TUNNELS.get()) return;
+        final boolean lowland = com.AdamNew.dynamicwaters.river.RiverGraphEdge.anyTunnel();
+        if (!Config.MOUNTAIN_RIVER_TUNNELS.get() && !lowland) return;
         final ServerLevel server = level.getLevel();
         if (!HydrologyManager.riversIn(server)) return;
         final ChunkGenerator generator = server.getChunkSource().getGenerator();
@@ -53,8 +54,20 @@ public final class RiverCaves {
         int[] ny = new int[64];
         int count = 0;
         final double margin = RIVER_CAVE_REACH + 16.0;
-        for (WatershedPath p : HydrologyManager.mountainPathsIn(x0, z0, x1, z1, margin, generator, randomState)) {
-            Boolean carved = null;
+        final java.util.List<WatershedPath> paths = new java.util.ArrayList<>();
+        if (Config.MOUNTAIN_RIVER_TUNNELS.get()) {
+            paths.addAll(HydrologyManager.mountainPathsIn(x0, z0, x1, z1, margin, generator, randomState));
+        }
+        final int mountain = paths.size();
+
+        if (lowland) {
+            for (com.AdamNew.dynamicwaters.river.RiverGraphEdge e : MainRivers.riversAt(x0 + 8.0, z0 + 8.0)) {
+                if (e.tunnelCourse() != null) paths.add(e.tunnelCourse());
+            }
+        }
+        for (int i = 0; i < paths.size(); i++) {
+            final WatershedPath p = paths.get(i);
+            Boolean carved = i >= mountain ? Boolean.TRUE : null;
             for (int k = 0; k < p.validNodeCount; k++) {
                 if (!HydrologyManager.roofedNode(p, k)) continue;
                 final double x = p.segmentsX[k], z = p.segmentsZ[k];

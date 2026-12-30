@@ -335,8 +335,8 @@ public class RiverFoamParticle extends DWParticle {
     }
 
     @Override
-    //? if >=26 {
-    /*public void extract(net.minecraft.client.renderer.state.level.QuadParticleRenderState out, Camera camera, float partialTick) {
+    //? if >=1.21.11 {
+    /*public void extract(net.minecraft.client.renderer.state.QuadParticleRenderState out, Camera camera, float partialTick) {
     *///?} else {
     public void render(VertexConsumer out, Camera camera, float partialTick) {
     //?}
@@ -382,7 +382,7 @@ public class RiverFoamParticle extends DWParticle {
         final float v0 = this.getV0();
         final float v1 = this.getV1();
         final boolean fromBelow = px * nx + py * ny + pz * nz > 0.0F;
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*        final float side = fromBelow ? 1.0F : -1.0F;
         final org.joml.Quaternionf turnTo = new org.joml.Quaternionf().setFromNormalized(new org.joml.Matrix3f(
                 ux / size, uy / size, uz / size,
@@ -429,7 +429,7 @@ public class RiverFoamParticle extends DWParticle {
 
         @Override
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
-                //? if >=26 {
+                //? if >=1.21.11 {
                 /*double xSpeed, double ySpeed, double zSpeed, net.minecraft.util.RandomSource random) {
                 *///?} else {
                 double xSpeed, double ySpeed, double zSpeed) {

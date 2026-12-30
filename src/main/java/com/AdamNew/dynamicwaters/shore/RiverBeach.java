@@ -114,6 +114,8 @@ public final class RiverBeach {
 
     private static final double RAGGED_IN = 5.0, RAGGED_OUT = 4.0, RAGGED_STRETCH = 130.0, RAGGED_EDGE = 0.15;
 
+    private static final double RAGGED_WIDE_FROM = 3.0, RAGGED_WIDE_FULL = 8.0;
+
     private static final double WET_LAND = 0.15, WET_EDGE = 0.45, WET_RIVER = 1.0;
 
     private static final double PATCH = 5.0;
@@ -174,7 +176,7 @@ public final class RiverBeach {
 
         if (edge >= 0.0 && c.targetY > water + Math.floor(1.0 + 0.5 * edge)) return;
 
-        final double strength = raggedStrength(x, z);
+        final double strength = raggedStrength(x, z, c.waterRadius);
         final double in = RAGGED_IN * strength, out = RAGGED_OUT * strength;
         if (strength <= 0.0 || edge < -in - FOOT_RUN || edge > out) return;
         if (random != null) {
@@ -213,15 +215,17 @@ public final class RiverBeach {
         }
     }
 
-    private static double raggedStrength(double x, double z) {
+    private static double raggedStrength(double x, double z, double radius) {
+        final double wide = Mth.clamp((radius - RAGGED_WIDE_FROM) / (RAGGED_WIDE_FULL - RAGGED_WIDE_FROM), 0.0, 1.0);
+        if (wide <= 0.0) return 0.0;
         final double s = HydrologyManager.riverNoise(x / RAGGED_STRETCH + 913.0, z / RAGGED_STRETCH - 377.0);
         final double t = Mth.clamp((s - Config.RAGGED_SHORES.get().from) / RAGGED_EDGE, 0.0, 1.0);
-        return t * t * (3.0 - 2.0 * t);
+        return wide * t * t * (3.0 - 2.0 * t);
     }
 
-    public static double raggedCurrent(double x, double z, double edge) {
+    public static double raggedCurrent(double x, double z, double edge, double radius) {
         if (edge <= -RAGGED_IN || !Config.RIVER_BEACHES.get()) return 1.0;
-        final double strength = raggedStrength(x, z);
+        final double strength = raggedStrength(x, z, radius);
         if (strength <= 0.0) return 1.0;
         final double in = RAGGED_IN * strength;
         if (edge <= -in) return 1.0;

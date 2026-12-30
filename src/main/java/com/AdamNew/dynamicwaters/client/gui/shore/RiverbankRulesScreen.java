@@ -384,7 +384,7 @@ public final class RiverbankRulesScreen extends com.AdamNew.dynamicwaters.client
                     tip.add(Component.literal(where.get(k).key().location().toString()).withStyle(ChatFormatting.GRAY));
                 }
                 if (where.size() > 18) tip.add(Component.literal("+" + (where.size() - 18)).withStyle(ChatFormatting.DARK_GRAY));
-                RiverbankRulesScreen.this.setTooltipForNextRenderPass(tip.stream().map(Component::getVisualOrderText).toList());
+                RiverbankRulesScreen.this.tooltip(g, tip.stream().map(Component::getVisualOrderText).toList(), mouseX, mouseY);
             }
         }
 

@@ -31,6 +31,11 @@ public final class ForgeEvents {
         DynamicWaters.onServerAboutToStart();
     }
 
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void onServerStartPrepared(ServerAboutToStartEvent event) {
+        DynamicWaters.onServerStartPrepared(event.getServer());
+    }
+
     @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         DynamicWaters.onServerStarting();

@@ -19,11 +19,11 @@ public enum TerrainPreset {
             terrain(Config.LowlandRiverLength.HUGE, Config.MountainRiversInland.FEW)),
 
     FEW_RIVERS(Group.AMOUNT, null,
-            amount(Config.DensityLevel.MEDIUM, Config.MountainRiverSystems.RARE, Config.MountainRiverMinLength.BLOCKS_128)),
+            amount(Config.DensityLevel.MEDIUM, Config.MountainRiverSystems.RARE, Config.MountainRiverMinLength.BLOCKS_256)),
     USUAL_RIVERS(Group.AMOUNT, null,
-            amount(Config.DensityLevel.HIGH, Config.MountainRiverSystems.OFTEN, Config.MountainRiverMinLength.OFF)),
+            amount(Config.DensityLevel.HIGH, Config.MountainRiverSystems.OFTEN, Config.MountainRiverMinLength.BLOCKS_128)),
     MANY_RIVERS(Group.AMOUNT, null,
-            amount(Config.DensityLevel.ULTRA, Config.MountainRiverSystems.VERY_OFTEN, Config.MountainRiverMinLength.OFF));
+            amount(Config.DensityLevel.ULTRA, Config.MountainRiverSystems.VERY_OFTEN, Config.MountainRiverMinLength.NO_LIMIT));
 
     public enum Group { TERRAIN, AMOUNT }
 

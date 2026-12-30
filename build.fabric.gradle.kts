@@ -36,7 +36,8 @@ stonecutter {
 
 		replace("ServerChunkEvents.CHUNK_LOAD.register(SpawningEvents::onChunkLoad);",
 			"ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> SpawningEvents.onChunkLoad(level, chunk));")
-
+	}
+	replacements.string(current.parsed >= "26.2") {
 		replace("net.minecraft.world.entity.EntityType.SALMON", "net.minecraft.world.entity.EntityTypes.SALMON")
 		replace("net.minecraft.world.entity.EntityType.COD", "net.minecraft.world.entity.EntityTypes.COD")
 		replace("net.minecraft.world.entity.EntityType.SQUID", "net.minecraft.world.entity.EntityTypes.SQUID")
@@ -89,7 +90,8 @@ loom {
 	runs.named("server") {
 		server()
 		generateRunConfig.set(true)
-		runDirectory.set(layout.projectDirectory.dir("run"))
+
+		runDirectory.set(layout.projectDirectory.dir(providers.gradleProperty("runDir").getOrElse("run")))
 		jvmArguments.addAll(devJvmArgs)
 		displayName.set("Fabric Server")
 	}

@@ -27,7 +27,7 @@ public final class NeoforgeClient {
     private NeoforgeClient() {
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*@EventBusSubscriber(modid = DynamicWaters.MODID, value = Dist.CLIENT)
     *///?} else {
     @EventBusSubscriber(modid = DynamicWaters.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -79,6 +79,11 @@ public final class NeoforgeClient {
         public static void onSubmitGeometry(net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent event) {
             FlowZoneClient.render(event.getSubmitNodeCollector(), event.getPoseStack(),
                     event.getLevelRenderState().cameraRenderState.pos);
+        }
+        *///?} else if >=1.21.11 {
+        /*@SubscribeEvent
+        public static void onRenderLevelStage(net.neoforged.neoforge.client.event.RenderLevelStageEvent.AfterParticles event) {
+            FlowZoneClient.render(new com.mojang.blaze3d.vertex.PoseStack().last(), event.getLevelRenderState().cameraRenderState.pos);
         }
         *///?} else {
         @SubscribeEvent

@@ -73,6 +73,9 @@ public class BiomeSourceMixin {
                     if (wanted.test(own)) return true;
                 }
             }
+            for (Holder<Biome> biome : ((BiomeSource) (Object) this).possibleBiomes()) {
+                if (com.AdamNew.dynamicwaters.RiverBiomeRules.gives(biome) && wanted.test(biome)) return true;
+            }
             return false;
         } catch (RuntimeException e) {
             return true;

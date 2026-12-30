@@ -1,7 +1,7 @@
 package com.AdamNew.dynamicwaters.mixin;
 
 import net.minecraft.client.gui.screens.Screen;
-//? if <26 {
+//? if <1.21.11 {
 import net.minecraft.client.renderer.CubeMap;
 import net.minecraft.client.renderer.PanoramaRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -15,8 +15,12 @@ import com.AdamNew.dynamicwaters.Config;
 
 @Mixin(Screen.class)
 public abstract class ConfigurationScreenMixin {
-    //? if >=26 {
-    /*@Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
+    //? if >=1.21.11 {
+    /*//? if >=26 {
+    @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
+    //?} else {
+    @Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true)
+    //?}
     private void onRenderBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         if (!dynamicwaters$panoramaHere()) return;
         final Screen screen = (Screen) (Object) this;
@@ -47,7 +51,7 @@ public abstract class ConfigurationScreenMixin {
                 && Config.CUSTOM_MAIN_MENU_PANORAMA != null && Config.CUSTOM_MAIN_MENU_PANORAMA.get();
     }
 
-    //? if <26 {
+    //? if <1.21.11 {
     private static PanoramaRenderer DYNAMIC_WATERS_PANORAMA;
 
     @org.spongepowered.asm.mixin.Unique

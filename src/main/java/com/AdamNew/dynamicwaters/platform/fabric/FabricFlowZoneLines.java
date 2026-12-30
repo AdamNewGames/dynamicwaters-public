@@ -13,6 +13,19 @@ final class FabricFlowZoneLines {
 				context.poseStack(), context.levelState().cameraRenderState.pos));
 	}
 }
+*///?} else if fabric && >=1.21.11 {
+/*import com.AdamNew.dynamicwaters.client.FlowZoneClient;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+
+final class FabricFlowZoneLines {
+	private FabricFlowZoneLines() {
+	}
+
+	static void register() {
+		WorldRenderEvents.END_MAIN.register(context -> FlowZoneClient.render(new com.mojang.blaze3d.vertex.PoseStack().last(),
+				context.worldState().cameraRenderState.pos));
+	}
+}
 *///?} else if fabric {
 /*import com.AdamNew.dynamicwaters.client.FlowZoneClient;
 import com.mojang.blaze3d.vertex.PoseStack;

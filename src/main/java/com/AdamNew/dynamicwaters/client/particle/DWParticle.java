@@ -4,14 +4,14 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.SpriteSet;
 
 public abstract class DWParticle extends
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*net.minecraft.client.particle.SingleQuadParticle
         *///?} else {
         net.minecraft.client.particle.TextureSheetParticle
         //?}
 {
     protected DWParticle(ClientLevel level, double x, double y, double z) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*super(level, x, y, z, null);
         *///?} else {
         super(level, x, y, z);
@@ -28,7 +28,7 @@ public abstract class DWParticle extends
         //?}
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*protected void pickSprite(SpriteSet sprites) {
         this.setSprite(sprites.get(this.random));
     }

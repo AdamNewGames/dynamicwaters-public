@@ -109,17 +109,19 @@ public final class DWConfigCategories {
 
     public static List<News> news() {
         return List.of(
-                new News("before", List.of("world", "style", "defaults")),
-                new News("lowland", List.of("realistic", "classic", "climb")),
-                new News("mountain", List.of("bends", "tallfalls", "steep", "shelf", "sea")),
-                new News("caves", List.of("rivers", "entrances", "taller", "often")),
-                new News("world", List.of("structures", "sea", "islands")),
-                new News("welcome", List.of("questions", "tab")),
-                new News("current", List.of("still", "reload", "ragged", "once")));
+                new News("before", List.of("world", "length", "tunnels")),
+                new News("rivers", List.of("streams", "heads", "falls", "lakes", "caves", "tunnels")),
+                new News("mods", List.of("create", "dh", "biomes", "versions")),
+                new News("speed", List.of("load", "colour", "search", "server")),
+                new News("fixes", List.of("packs", "message", "boats", "bed", "ice", "rims", "ends", "villages", "dams")));
     }
 
     private static boolean realistic() {
         return Config.LOWLAND_RIVER_STYLE.get() == Config.LowlandRiverStyle.REALISTIC;
+    }
+
+    private static boolean caveTunnels() {
+        return Config.MOUNTAIN_RIVER_TUNNELS.get() || Config.newRiverTunnels();
     }
 
     private static boolean terraced() {
@@ -169,6 +171,7 @@ public final class DWConfigCategories {
                         section(null,
                                 chunks(Config.MOUNTAIN_RIVER_SYSTEMS, "mountainRiverSystems"),
                                 chunks(Config.MOUNTAIN_RIVER_DENSITY, "mountainRiverDensity"),
+                                chunks(Config.MOUNTAIN_STREAMS, "mountainStreams"),
                                 world(Config.MOUNTAIN_RIVER_WIDTH, "mountainRiverWidth").unit("x"),
                                 world(Config.MOUNTAIN_RIVER_DEPTH, "mountainRiverDepth").unit("x")),
                         section("banksAndIslands",
@@ -199,19 +202,19 @@ public final class DWConfigCategories {
                         section("mountain",
                                 chunks(Config.MOUNTAIN_RIVER_TUNNELS, "mountainRiverTunnels"),
                                 chunks(Config.MOUNTAIN_TUNNEL_FREQUENCY, "mountainTunnelFrequency").needs(Config.MOUNTAIN_RIVER_TUNNELS::get),
-                                chunks(Config.MOUNTAIN_TUNNEL_HEIGHT, "mountainTunnelHeight").needs(Config.MOUNTAIN_RIVER_TUNNELS::get)),
+                                chunks(Config.MOUNTAIN_TUNNEL_HEIGHT, "mountainTunnelHeight").needs(DWConfigCategories::caveTunnels)),
                         section("lowland",
-                                chunks(Config.NORMAL_RIVER_TUNNELS, "normalRiverTunnels"),
+                                chunks(Config.LOWLAND_RIVER_TUNNELS, "lowlandRiverTunnels"),
                                 chunks(Config.NORMAL_RIVER_CANYON_HEIGHT, "normalRiverCanyonHeight").unit("y")
-                                        .needs(Config.NORMAL_RIVER_TUNNELS::get),
-                                chunks(Config.NORMAL_TUNNEL_HEIGHT, "normalTunnelHeight").needs(Config.NORMAL_RIVER_TUNNELS::get))),
+                                        .needs(Config::oldRiverTunnels),
+                                chunks(Config.NORMAL_TUNNEL_HEIGHT, "normalTunnelHeight").needs(Config::oldRiverTunnels))),
                         List.of(
                                 chunks(Config.MOUNTAIN_TUNNEL_LENGTH, "mountainTunnelLength").needs(Config.MOUNTAIN_RIVER_TUNNELS::get),
                                 chunks(Config.MOUNTAIN_TUNNEL_DEPTH, "mountainTunnelDepth").needs(Config.MOUNTAIN_RIVER_TUNNELS::get),
-                                chunks(Config.MOUNTAIN_TUNNEL_LEDGE, "mountainTunnelLedge").needs(Config.MOUNTAIN_RIVER_TUNNELS::get),
-                                chunks(Config.NORMAL_TUNNEL_LEDGE, "normalTunnelLedge").needs(Config.NORMAL_RIVER_TUNNELS::get),
-                                chunks(Config.NORMAL_TUNNEL_PILLARS, "normalTunnelPillars").needs(Config.NORMAL_RIVER_TUNNELS::get),
-                                chunks(Config.NORMAL_TUNNEL_FORMATIONS, "normalTunnelFormations").needs(Config.NORMAL_RIVER_TUNNELS::get))),
+                                chunks(Config.MOUNTAIN_TUNNEL_LEDGE, "mountainTunnelLedge").needs(DWConfigCategories::caveTunnels),
+                                chunks(Config.NORMAL_TUNNEL_LEDGE, "normalTunnelLedge").needs(Config::oldRiverTunnels),
+                                chunks(Config.NORMAL_TUNNEL_PILLARS, "normalTunnelPillars").needs(Config::oldRiverTunnels),
+                                chunks(Config.NORMAL_TUNNEL_FORMATIONS, "normalTunnelFormations").needs(Config::oldRiverTunnels))),
 
                 new Category("lakes", Group.WORLD, Items.LILY_PAD, null, always, List.of(
                         section("mountainLakes",
@@ -254,7 +257,8 @@ public final class DWConfigCategories {
                         section("carries",
                                 now(Config.PLAYER_SPEED, "playerSpeed").unit("x"),
                                 now(Config.ITEM_SPEED, "itemSpeed").unit("x"),
-                                now(Config.ANIMAL_SPEED, "animalSpeed").unit("x")),
+                                now(Config.ANIMAL_SPEED, "animalSpeed").unit("x"),
+                                now(Config.CREATE_WATER_WHEELS, "createWaterWheels")),
                         section("weather",
                                 now(Config.RAIN_CURRENT_BOOST, "rainCurrentBoost").unit("+%"),
                                 now(Config.STORM_CURRENT_BOOST, "stormCurrentBoost").unit("+%"))),

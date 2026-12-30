@@ -19,7 +19,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-//? if <26 {
+//? if <1.21.11 {
 import net.minecraft.world.InteractionResultHolder;
 //?}
 import net.minecraft.world.entity.player.Player;
@@ -100,7 +100,7 @@ public class FlowWandItem extends Item {
         return InteractionResult.CONSUME;
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*@Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         return useInAir(level, player, player.getItemInHand(hand)) ? InteractionResult.SUCCESS : InteractionResult.PASS;
@@ -354,7 +354,7 @@ public class FlowWandItem extends Item {
     }
 
     private static void chime(Player player, float pitch) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
             sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
                     net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.AMETHYST_BLOCK_CHIME),
@@ -399,7 +399,7 @@ public class FlowWandItem extends Item {
     *///?}
 
     @Override
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*public void appendHoverText(ItemStack stack, Item.TooltipContext context,
             net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltip,
             TooltipFlag flag) {
@@ -417,7 +417,7 @@ public class FlowWandItem extends Item {
                 FlowOverrideBlock.speedText(FlowOverrideBlock.pace(speedStep(stack)))).withStyle(ChatFormatting.GRAY));
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*private static void tooltipLine(java.util.function.Consumer<Component> tooltip, Component line) {
         tooltip.accept(line);
     }

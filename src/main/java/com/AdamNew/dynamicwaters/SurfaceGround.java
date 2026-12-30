@@ -30,7 +30,7 @@ public final class SurfaceGround {
     static {
         MethodHandle newContext = null, updateXZ = null, updateY = null, applyRule = null, tryApply = null;
         try {
-            //? if >=26 {
+            //? if >=26.2 {
             /*            final Class<?>[] made = {SurfaceSystem.class, RandomState.class, ChunkAccess.class, NoiseChunk.class,
                     Function.class, WorldGenerationContext.class, java.util.Set.class};
             *///?} else {
@@ -53,7 +53,7 @@ public final class SurfaceGround {
             newContext = lookup.unreflectConstructor(make).asType(MethodType.methodType(Object.class, made));
 
             final Method xz = only(context, void.class, int.class, int.class);
-            //? if >=26 {
+            //? if >=26.2 {
             /*final Method y = only(context, void.class, int.class, int.class, int.class, int.class);
             *///?} else {
             final Method y = only(context, void.class, int.class, int.class, int.class, int.class, int.class, int.class);
@@ -117,7 +117,7 @@ public final class SurfaceGround {
         try {
             if (rule == null) {
                 final Function<BlockPos, Holder<Biome>> biomes = level.getBiomeManager()::getBiome;
-                //? if >=26 {
+                //? if >=26.2 {
                 /*context = NEW_CONTEXT.invokeExact(random.surfaceSystem(), random, chunk, noise.get(), (Function) biomes,
                         new WorldGenerationContext(generator, level), (java.util.Set) null);
                 *///?} else {
@@ -128,7 +128,7 @@ public final class SurfaceGround {
                 rule = APPLY_RULE.invokeExact((Object) generator.generatorSettings().value().surfaceRule(), context);
             }
             UPDATE_XZ.invokeExact(context, x, z);
-            //? if >=26 {
+            //? if >=26.2 {
             /*UPDATE_Y.invokeExact(context, 1, 1, Integer.MIN_VALUE, y);
             *///?} else {
             UPDATE_Y.invokeExact(context, 1, 1, Integer.MIN_VALUE, x, y, z);

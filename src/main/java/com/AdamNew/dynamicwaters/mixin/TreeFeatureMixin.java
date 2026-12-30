@@ -23,7 +23,8 @@ public class TreeFeatureMixin {
 
         com.AdamNew.dynamicwaters.river.RiverContext riverCtx = com.AdamNew.dynamicwaters.MainRivers.findNearest(x, z, HydrologyManager.getGlobalGenerator(), HydrologyManager.getDummyAccessor(), HydrologyManager.getGlobalRandomState());
         if (riverCtx != null && HydrologyManager.treeKeptOff(riverCtx, x, z)) {
-            if (origin.getY() < HydrologyManager.getSeaLevel() + 15 && !HydrologyManager.riverSplitHoldsTree(x, z)) {
+            if (origin.getY() < HydrologyManager.treeOffUnder(riverCtx.edge(), x, z, HydrologyManager.getSeaLevel())
+                    && !HydrologyManager.riverSplitHoldsTree(x, z)) {
                 cir.setReturnValue(false);
                 return;
             }

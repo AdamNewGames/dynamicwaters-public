@@ -184,7 +184,7 @@ public final class PointMemo {
         final long key = (qx & 0xFFFFFFL) | (qz & 0xFFFFFFL) << 24 | (qy & 0x3FFL) << 48
                 | (com.AdamNew.dynamicwaters.HydrologyManager.isGeneratingRivers() ? 1L : 0L) << 58
                 | (com.AdamNew.dynamicwaters.Config.dynamicNormalRivers() ? 1L : 0L) << 59
-                | (com.AdamNew.dynamicwaters.Config.NORMAL_RIVER_TUNNELS.get() ? 1L : 0L) << 60;
+                | (com.AdamNew.dynamicwaters.Config.oldRiverTunnels() ? 1L : 0L) << 60;
         long h = key * 0x9E3779B97F4A7C15L;
         final int slot = (int) (h ^ (h >>> 32)) & (SEA_SLOTS - 1);
         final Kept kept = c.slots()[slot];
@@ -216,6 +216,10 @@ public final class PointMemo {
             this.wrapped = wrapped;
         }
 
+        DensityFunction wrapped() {
+            return wrapped;
+        }
+
         @Override
         public double compute(FunctionContext ctx) {
             final int bx = ctx.blockX(), by = ctx.blockY(), bz = ctx.blockZ();
@@ -234,7 +238,7 @@ public final class PointMemo {
             provider.fillAllDirectly(out, this);
         }
 
-        //? if >=26 {
+        //? if >=26.2 {
         /*@Override
         public DensityFunction mapChildren(Visitor visitor) {
             return new Remembered(visitor.apply(wrapped));

@@ -2,8 +2,10 @@ package com.AdamNew.dynamicwaters;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.StructureType;
@@ -89,7 +91,7 @@ public final class RiverClearance {
                 final StructurePiece piece = pieces.get(i);
 
                 final boolean street = StructureBlend.followsGround(piece);
-                final BoundingBox box = piece.getBoundingBox();
+                final BoundingBox box = standing(piece, start, generator, randomState);
                 final long volume = street ? 0 : (long) box.getXSpan() * box.getYSpan() * box.getZSpan();
                 builtVolume += volume;
                 if (!(lowland && reached(box, seaLevel, fitted, street, generator, randomState))
@@ -120,6 +122,17 @@ public final class RiverClearance {
         if (kept.isEmpty()) return StructureStart.INVALID_START;
         return new StructureStart(start.getStructure(), start.getChunkPos(), start.getReferences(),
                 new PiecesContainer(kept));
+    }
+
+    private static BoundingBox standing(StructurePiece piece, StructureStart start, ChunkGenerator generator,
+            RandomState randomState) {
+        final BoundingBox box = piece.getBoundingBox();
+        if (piece instanceof PoolElementStructurePiece || start.getStructure().step() != GenerationStep.Decoration.SURFACE_STRUCTURES) {
+            return box;
+        }
+        final int ground = Mth.floor(HydrologyManager.coarseGroundAt((box.minX() + box.maxX()) / 2.0,
+                (box.minZ() + box.maxZ()) / 2.0, generator, randomState));
+        return box.maxY() >= ground ? box : box.moved(0, ground - box.minY(), 0);
     }
 
     private static boolean within(BoundingBox box, List<BoundingBox> boxes) {

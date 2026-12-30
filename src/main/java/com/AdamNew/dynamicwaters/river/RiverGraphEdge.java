@@ -204,6 +204,147 @@ public final class RiverGraphEdge
     /** See gorges. */
     public static final int GORGE_FLOATS = 4;
 
+    /**
+     * Where this edge runs under the ground (LowlandTunnels): from and to, in blocks down its course, a tunnel after the
+     * other, infinite where it runs on into the next edge under the ground; the places of its mouths, (x, z) after (x, z);
+     * and its course as a tunnel's shape is worked out on, its mouth first, a node every WatershedPath.NODE_SPACING blocks.
+     * Null for none. The server's alone.
+     */
+    private float[] tunnels, ownMouths, tunnelMouths;
+    private com.AdamNew.dynamicwaters.WatershedPath tunnelCourse;
+    /**
+     * The edges with tunnels as near as this edge's valley may reach, itself among them if it has any; null for none. And
+     * tunnelMouths, once set, are the mouths of all of them.
+     */
+    private RiverGraphEdge[] nearTunnels;
+    private static volatile boolean anyTunnel;
+
+    /** See tunnels. Before the edge is published. */
+    public void setTunnels(float[] runs, float[] mouths, com.AdamNew.dynamicwaters.WatershedPath course)
+    {
+        this.tunnels = runs;
+        this.ownMouths = mouths;
+        this.tunnelCourse = course;
+        anyTunnel = true;
+    }
+
+    /** Whether any river has a tunnel (tunnels) since the game started: only a gate, as anyRaised. */
+    public static boolean anyTunnel()
+    {
+        return anyTunnel;
+    }
+
+    /** See nearTunnels. Before the edge is published. */
+    public void setNearTunnels(RiverGraphEdge[] near, float[] mouths)
+    {
+        this.nearTunnels = near;
+        this.tunnelMouths = mouths;
+    }
+
+    /** See nearTunnels: whether there is any, this edge's own or another's. */
+    public boolean nearTunnel()
+    {
+        return nearTunnels != null;
+    }
+
+    /** See tunnels: the places of this edge's own mouths; null for none. */
+    @Nullable
+    public float[] ownMouths()
+    {
+        return ownMouths;
+    }
+
+    /** See nearTunnels; null for none. */
+    @Nullable
+    public float[] tunnelMouths()
+    {
+        return tunnelMouths;
+    }
+
+    /** See tunnels; null for none. */
+    @Nullable
+    public com.AdamNew.dynamicwaters.WatershedPath tunnelCourse()
+    {
+        return tunnelCourse;
+    }
+
+    /** See tunnels: whether the edge runs under the ground {@code along} blocks down its course. */
+    public boolean tunnelAt(double along)
+    {
+        final float[] t = tunnels;
+        for (int k = 0; t != null && k < t.length; k += 2)
+        {
+            if (along >= t[k] && along <= t[k + 1]) return true;
+        }
+        return false;
+    }
+
+    /**
+     * nearestInRun of what of run {@code run} - of the whole course, for a run under 0 - lies in the open (tunnels), each
+     * stretch rounded off at its ends: {@code limitSq} or more, and {@code out} as it was, where none comes nearer. Nearer
+     * to a tunnel, its own or another river's, it is further off than it is: the hill closes over the way in
+     * (HydrologyManager.pastMouth), and from a little before a mouth of its own (HydrologyManager.beforeMouth).
+     */
+    public double nearestOpen(int run, double x, double z, double limitSq, double[] out)
+    {
+        if (nearTunnels == null) return nearestStretch(run, x, z, limitSq, out);
+        final double wasX = out[0], wasZ = out[1], was = out[2];
+        final double sq = nearestStretch(run, x, z, limitSq, out);
+        if (sq >= limitSq) return sq;
+        // How far off the nearest tunnel is, where it is nearer.
+        double tunnel = sq;
+        double[] on = null;
+        for (RiverGraphEdge e : nearTunnels)
+        {
+            if (e.fractal.boxDistanceSq(x, z) >= tunnel) continue;
+            if (on == null) on = new double[3];
+            for (int k = 0; k < e.tunnels.length; k += 2)
+            {
+                tunnel = Math.min(tunnel, e.fractal.nearestPointIn(x, z, e.tunnels[k], e.tunnels[k + 1], tunnel, on));
+            }
+        }
+        final double off = Math.sqrt(sq), radius = maxWaterRadius();
+        final double before = com.AdamNew.dynamicwaters.HydrologyManager.beforeMouth(off, radius, ownMouths, out[0], out[1]);
+        if (tunnel >= sq && before <= 0.0) return sq;
+        final double d = before + (tunnel >= sq ? off
+                : com.AdamNew.dynamicwaters.HydrologyManager.pastMouth(off, Math.sqrt(tunnel), radius, tunnelMouths, x, z));
+        if (d * d >= limitSq)
+        {
+            out[0] = wasX;
+            out[1] = wasZ;
+            out[2] = was;
+        }
+        return d * d;
+    }
+
+    /** nearestOpen, as far off as it is. */
+    private double nearestStretch(int run, double x, double z, double limitSq, double[] out)
+    {
+        final float[] t = tunnels;
+        double from = run < 0 ? Double.NEGATIVE_INFINITY : runFrom(run);
+        final double end = run < 0 ? Double.POSITIVE_INFINITY : runTo(run);
+        double best = limitSq;
+        for (int k = 0; ; k += 2)
+        {
+            final boolean more = t != null && k < t.length;
+            final double to = more ? Math.min(end, t[k]) : end;
+            if (to > from) best = Math.min(best, fractal.nearestPointIn(x, z, from, to, best, out));
+            if (!more) return best;
+            from = Math.max(from, t[k + 1]);
+        }
+    }
+
+    /** See levelFrom: how many blocks short of the next step down {@code along} lies; infinite where the edge has none. */
+    public double lipFrom(double along)
+    {
+        final float[] f = levelFrom;
+        for (int k = 1; f != null && k < f.length; k++)
+        {
+            if (f[k] > along) return f[k] - along;
+        }
+        return Double.POSITIVE_INFINITY;
+    }
+
     private final RiverInstance.Vertex source, drain;
     /** The course itself: the builder's fractal at first, then the shaped curve - see RiverShaper. */
     private RiverPathFractal fractal;
@@ -358,7 +499,7 @@ public final class RiverGraphEdge
     }
 
     /** See deep: whether it does {@code along} blocks down the edge's course; {@code loop} for a loop alone. */
-    boolean deepAt(double along, boolean loop)
+    public boolean deepAt(double along, boolean loop)
     {
         final float[] d = deep;
         return d != null && along >= d[loop ? 2 : 0] && along <= d[loop ? 3 : 1];

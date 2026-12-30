@@ -53,10 +53,16 @@ public final class MountainRiverBiome {
                     && HydrologyManager.inMountainRiverMiddle(x + 0.5, y, z + 0.5))) {
                 continue;
             }
-            biome[i] = rivers.ownRivers()
+
+            final Holder<Biome> ground = !rivers.byLand() ? null : RiverBiomeRules.land(source.getGenerator().getBiomeSource(),
+                    qx0 + (i & 3), qz0 + (i >> 2), source.randomState().sampler());
+            if (ground != null && RiverBiomeRules.gives(land) && !land.equals(ground)) continue;
+            final Holder<Biome> byLand = ground == null ? null : rivers.forLand(ground);
+            biome[i] = byLand != null ? byLand : rivers.ownRivers()
                     ? rivers.at(com.AdamNew.dynamicwaters.terrain.PointMemo.climate(
                             level.getLevel().getChunkSource().randomState(), qx0 + (i & 3), QuartPos.fromBlock(y), qz0 + (i >> 2)))
                     : rivers.frozen() != null && com.AdamNew.dynamicwaters.platform.Compat.coldEnoughToSnow(land.value(), at.set(x, y, z)) ? rivers.frozen() : rivers.river();
+            if (biome[i] == null) continue;
             from[i] = QuartPos.fromBlock(y - (lake ? LAKE_UNDER : REACH));
             to[i] = QuartPos.fromBlock(y + REACH);
             lowest = Math.min(lowest, from[i]);

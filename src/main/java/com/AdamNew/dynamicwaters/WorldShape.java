@@ -138,15 +138,19 @@ public final class WorldShape {
         return data.headLakes;
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*    private static final net.minecraft.world.level.saveddata.SavedDataType<Data> TYPE =
             new net.minecraft.world.level.saveddata.SavedDataType<>(
+                    //? if >=26 {
                     net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dynamicwaters", DATA_NAME), Data::new,
+                    //?} else {
+                    DATA_NAME, Data::new,
+                    //?}
                     CompoundTag.CODEC.xmap(Data::load, d -> d.save(new CompoundTag())), null);
     *///?}
 
     private static Data data(ServerLevel level) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*return level.getDataStorage().computeIfAbsent(TYPE);
         *///?} else if >=1.20.5 {
         return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), DATA_NAME);
@@ -172,7 +176,7 @@ public final class WorldShape {
         int gorges;
         int rapids;
 
-        //? if >=1.20.5 && <26 {
+        //? if >=1.20.5 && <1.21.11 {
         static Data load(CompoundTag tag, HolderLookup.Provider registries) {
         //?} else {
         /*static Data load(CompoundTag tag) {
@@ -232,10 +236,10 @@ public final class WorldShape {
             return data;
         }
 
-        //? if >=1.20.5 && <26 {
+        //? if >=1.20.5 && <1.21.11 {
         @Override
         public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        //?} else if >=26 {
+        //?} else if >=1.21.11 {
         /*public CompoundTag save(CompoundTag tag) {
         *///?} else {
         /*@Override

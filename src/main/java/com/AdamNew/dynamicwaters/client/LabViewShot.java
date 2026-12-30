@@ -29,7 +29,7 @@ public final class LabViewShot {
         ticks++;
         if (!placed) {
             if (ticks < SETTLE) return;
-            //? if >=26 {
+            //? if >=26.2 {
             /*if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
             *///?} else {
             mc.options.hideGui = true;
@@ -68,8 +68,13 @@ public final class LabViewShot {
 
     public static void shoot(java.nio.file.Path file, String what) {
         final Minecraft mc = Minecraft.getInstance();
-        //? if >=26 {
-        /*Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), img -> {
+        //? if >=1.21.11 {
+        /*//? if >=26.2 {
+        final var frame = mc.gameRenderer.mainRenderTarget();
+        //?} else {
+        final var frame = mc.getMainRenderTarget();
+        //?}
+        Screenshot.takeScreenshot(frame, img -> {
             try (img) {
                 img.writeToFile(file);
                 com.mojang.logging.LogUtils.getLogger().info("[lab] {} taken", what);

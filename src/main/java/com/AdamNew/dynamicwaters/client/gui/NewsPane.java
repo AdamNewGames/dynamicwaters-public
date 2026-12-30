@@ -139,7 +139,7 @@ final class NewsPane {
         graphics.enableScissor(x, y, x + w, bottom);
         if (bannerH > 0 && y0 + bannerH > y) {
             final int[] b = bannerSize();
-            //? if >=26 {
+            //? if >=1.21.11 {
             /*graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, BANNER, x0, y0, 0.0F, bannerV,
                     tw, bannerH, b[0], bannerVH, b[0], b[1]);
             *///?} else {

@@ -99,10 +99,18 @@ public final class FlowZones {
     }
 
     public static Vec3 flowAt(BlockGetter level, double x, int y, double z) {
-        final Index index = level instanceof ServerLevel server ? SERVER.getOrDefault(server.dimension(), Index.EMPTY) : client;
+        final Index index = of(level);
         if (index.zones.isEmpty()) return null;
         final Zone zone = index.at(Mth.floor(x), y, Mth.floor(z));
         return zone != null ? zone.flow() : null;
+    }
+
+    public static boolean any(BlockGetter level) {
+        return !of(level).zones.isEmpty();
+    }
+
+    private static Index of(BlockGetter level) {
+        return level instanceof ServerLevel server ? SERVER.getOrDefault(server.dimension(), Index.EMPTY) : client;
     }
 
     public static Component describe(int direction, double speed) {
@@ -191,15 +199,19 @@ public final class FlowZones {
         SERVER.put(level.dimension(), data.zones.isEmpty() ? Index.EMPTY : new Index(data.zones));
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*    private static final net.minecraft.world.level.saveddata.SavedDataType<Data> TYPE =
             new net.minecraft.world.level.saveddata.SavedDataType<>(
+                    //? if >=26 {
                     net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dynamicwaters", DATA_NAME), Data::new,
+                    //?} else {
+                    DATA_NAME, Data::new,
+                    //?}
                     CompoundTag.CODEC.xmap(Data::load, d -> d.save(new CompoundTag())), null);
     *///?}
 
     private static Data data(ServerLevel level) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*return level.getDataStorage().computeIfAbsent(TYPE);
         *///?} else if >=1.20.5 {
         return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), DATA_NAME);
@@ -212,7 +224,7 @@ public final class FlowZones {
         final List<Zone> zones = new ArrayList<>();
         int nextId = 1;
 
-        //? if >=1.20.5 && <26 {
+        //? if >=1.20.5 && <1.21.11 {
         static Data load(CompoundTag tag, HolderLookup.Provider registries) {
         //?} else {
         /*static Data load(CompoundTag tag) {
@@ -230,10 +242,10 @@ public final class FlowZones {
             return data;
         }
 
-        //? if >=1.20.5 && <26 {
+        //? if >=1.20.5 && <1.21.11 {
         @Override
         public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        //?} else if >=26 {
+        //?} else if >=1.21.11 {
         /*public CompoundTag save(CompoundTag tag) {
         *///?} else {
         /*@Override

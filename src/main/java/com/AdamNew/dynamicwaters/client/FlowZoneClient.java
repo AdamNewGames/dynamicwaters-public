@@ -12,6 +12,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 //? if <26 {
 import net.minecraft.client.renderer.MultiBufferSource;
+//?}
+//? if <1.21.11 {
 import net.minecraft.client.renderer.RenderType;
 //?}
 import net.minecraft.core.BlockPos;
@@ -93,6 +95,11 @@ public final class FlowZoneClient {
         //? if >=26 {
         /*        out.submitCustomGeometry(poseStack, net.minecraft.client.renderer.rendertype.RenderTypes.lines(),
                 (pose, buffer) -> drawAll(new Drawing(level, pose, buffer, camera), player, level, wand, marking));
+        *///?} else if >=1.21.11 {
+        /*final MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        final net.minecraft.client.renderer.rendertype.RenderType lines = net.minecraft.client.renderer.rendertype.RenderTypes.lines();
+        drawAll(new Drawing(level, pose, buffers.getBuffer(lines), camera), player, level, wand, marking);
+        buffers.endBatch(lines);
         *///?} else {
         final MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         drawAll(new Drawing(level, pose, buffers.getBuffer(RenderType.lines()), camera), player, level, wand, marking);
@@ -166,8 +173,12 @@ public final class FlowZoneClient {
             final float dx = (float) (x2 - x1), dy = (float) (y2 - y1), dz = (float) (z2 - z1);
             final float len = Mth.sqrt(dx * dx + dy * dy + dz * dz);
             if (len < 1.0E-4F) return;
-            //? if >=26 {
-            /*            final float width = Minecraft.getInstance().gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth;
+            //? if >=1.21.11 {
+            /*            //? if >=26 {
+            final float width = Minecraft.getInstance().gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth;
+            //?} else {
+            final float width = Minecraft.getInstance().getWindow().getAppropriateLineWidth();
+            //?}
             out.addVertex(pose, (float) (x1 - cam.x), (float) (y1 - cam.y), (float) (z1 - cam.z))
                     .setColor(colour).setNormal(pose, dx / len, dy / len, dz / len).setLineWidth(width);
             out.addVertex(pose, (float) (x2 - cam.x), (float) (y2 - cam.y), (float) (z2 - cam.z))

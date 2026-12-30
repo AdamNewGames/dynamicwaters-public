@@ -29,6 +29,11 @@ public final class NeoforgeEvents {
         DynamicWaters.onServerAboutToStart();
     }
 
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onServerStartPrepared(ServerAboutToStartEvent event) {
+        DynamicWaters.onServerStartPrepared(event.getServer());
+    }
+
     @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         DynamicWaters.onServerStarting();

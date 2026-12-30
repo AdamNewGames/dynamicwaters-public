@@ -238,7 +238,7 @@ public final class ShoreSkin {
     static Holder<Biome> landBiome(Holder<Biome> here, int qx, int qy, int qz,
             BiomeSource biomeSource, Climate.Sampler sampler, Map<Long, Holder<Biome>> cache) {
         if (biomeSource == null || sampler == null || !(here.is(Biomes.RIVER) || here.is(Biomes.FROZEN_RIVER)
-                || here.is(net.minecraft.tags.BiomeTags.IS_RIVER))) return here;
+                || here.is(net.minecraft.tags.BiomeTags.IS_RIVER) || com.AdamNew.dynamicwaters.RiverBiomeRules.gives(here))) return here;
         final long key = ((long) qx & 0x3FFFFFL) | (((long) qz & 0x3FFFFFL) << 22) | (((long) qy & 0xFFFFFL) << 44);
         Holder<Biome> land = cache.get(key);
         if (land == null) {

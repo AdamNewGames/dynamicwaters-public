@@ -45,7 +45,7 @@ public final class ChunkRegen {
             for (int dx = -ring; dx <= ring; dx++) {
                 final ChunkPos pos = new ChunkPos(center.x + dx, center.z + dz);
                 final ChunkAccess old = level.getChunk(pos.x, pos.z, ChunkStatus.STRUCTURE_REFERENCES, true);
-                //? if >=26 {
+                //? if >=1.21.11 {
                 /*final ProtoChunk proto = new ProtoChunk(pos, UpgradeData.EMPTY, level, level.palettedContainerFactory(), null);
                 *///?} else {
                 final ProtoChunk proto = new ProtoChunk(pos, UpgradeData.EMPTY, level, biomes, null);
@@ -120,7 +120,7 @@ public final class ChunkRegen {
                 final BlockPos pos = ProtoChunk.unpackOffsetCoordinates(post[s].getShort(k), sectionY, proto.getPos());
                 final BlockState state = level.getBlockState(pos);
                 final net.minecraft.world.level.material.FluidState fluid = state.getFluidState();
-                //? if >=26 {
+                //? if >=1.21.11 {
                 /*if (!fluid.isEmpty()) fluid.tick(level, pos, state);
                 *///?} else {
                 if (!fluid.isEmpty()) fluid.tick(level, pos);
@@ -194,7 +194,7 @@ public final class ChunkRegen {
             return 0;
         }
 
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*        @Override
         protected void addSaveDependency(CompletableFuture<?> sync) {
         }

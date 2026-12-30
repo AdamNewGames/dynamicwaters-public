@@ -15,7 +15,7 @@ public class HydrologyManager {
     private static volatile net.minecraft.world.level.LevelHeightAccessor dummyAccessor = net.minecraft.world.level.LevelHeightAccessor
             .create(-64, 384);
 
-    private static volatile int skyY = 320;
+    static volatile int skyY = 320;
 
     private static final ThreadLocal<Boolean> IS_GENERATING_RIVERS = ThreadLocal.withInitial(() -> false);
 
@@ -83,6 +83,8 @@ public class HydrologyManager {
     }
 
     public static void resetForServer() {
+        worldLoading = true;
+        MainRivers.loading(true);
         globalGenerator = null;
         globalRandomState = null;
         dummyAccessor = net.minecraft.world.level.LevelHeightAccessor.create(-64, 384);
@@ -92,6 +94,32 @@ public class HydrologyManager {
         RIVER_SCALE = WorldShape.Scale.DEFAULT;
         clearCaches();
         MainRivers.clearCaches();
+    }
+
+    private static volatile boolean worldLoading;
+
+    public static boolean worldLoading() {
+        return worldLoading;
+    }
+
+    public static void worldLoaded() {
+        worldLoading = false;
+        MainRivers.loading(false);
+    }
+
+    public static void spawnFound(net.minecraft.world.level.biome.Climate.Sampler sampler, net.minecraft.core.BlockPos pos) {
+        final net.minecraft.world.level.levelgen.RandomState randomState = globalRandomState;
+        final net.minecraft.world.level.chunk.ChunkGenerator generator = globalGenerator;
+        if (!worldLoading || generator == null || randomState == null || randomState.sampler() != sampler) return;
+        prefetchWatershedsAround(pos.getX(), pos.getZ(), generator, dummyAccessor, randomState);
+        if (com.AdamNew.dynamicwaters.Config.ENABLE_watersheds.get()) {
+            BasinTile.beginRegionsRound(pos.getX(), pos.getZ(), generator, randomState);
+        }
+        MainRivers.prefetchAround(pos.getX(), pos.getZ(), generator, dummyAccessor, randomState);
+    }
+
+    public static void helpLoading(Runnable task) {
+        PREFETCH_POOL.execute(task);
     }
 
     public static net.minecraft.world.level.LevelHeightAccessor getDummyAccessor() {
@@ -141,9 +169,24 @@ public class HydrologyManager {
 
     static final double TUNNEL_FROM_DEPTH = 8.0;
 
-    static double roofDepth(double halfWidth) {
-        return Math.max(TUNNEL_FROM_DEPTH, Math.max(Config.MOUNTAIN_TUNNEL_HEIGHT.get(), 1.2 * halfWidth)
-                + CAVE_SWELL + CAVE_ROUGH + PORTAL_LINTEL);
+    public static double roofDepth(double halfWidth) {
+        return Math.max(TUNNEL_FROM_DEPTH, vaultLeast(halfWidth) + CAVE_SWELL + CAVE_ROUGH + PORTAL_LINTEL);
+    }
+
+    private static final double VAULT_LEAST = 6.0, VAULT_LEAST_PER_WIDTH = 0.6, VAULT_LEAST_WIDE = 3.0;
+
+    private static double vaultWhole(double halfWidth) {
+        return Math.max(Config.MOUNTAIN_TUNNEL_HEIGHT.get(), 1.2 * halfWidth);
+    }
+
+    private static double vaultLeast(double halfWidth) {
+        return Math.min(vaultWhole(halfWidth), Math.max(VAULT_LEAST, VAULT_LEAST_PER_WIDTH * halfWidth + VAULT_LEAST_WIDE));
+    }
+
+    private static double vaultPlain(WatershedPath path, WatershedPath.RiverNodeData data, double chanW) {
+        final double whole = vaultWhole(chanW);
+        return Mth.clamp(data.terrainY - rampLevel(path, data) - CAVE_SWELL - CAVE_ROUGH - PORTAL_LINTEL,
+                Math.min(whole, vaultLeast(chanW)), whole);
     }
 
     private static final int ROOF_RUN = 6;
@@ -171,7 +214,7 @@ public class HydrologyManager {
         path.roofAway = away;
         return away;
     }
-    private static final int NO_ROOF = 1 << 20;
+    static final int NO_ROOF = 1 << 20;
 
     private static final double PORTAL_CUT_FROM = 4.0;
     private static final double PORTAL_CUT_NEAR = 6.0, PORTAL_CUT_EASE = 8.0;
@@ -192,18 +235,18 @@ public class HydrologyManager {
 
     private static final int PORTAL_LEAN_NODES = 16;
 
-    private static final int PORTAL_LEAN_SEAL = 4;
+    static final int PORTAL_LEAN_SEAL = 4;
 
     private static final double MOUTH_EDGE = 1.5, MOUTH_RUN = 9.0, MOUTH_WIDE = 3.0, MOUTH_HIGH = 1.5, MOUTH_RAGGED = 1.8;
 
     private static final double MOUTH_MERGE = 4.0;
 
-    private static final double MOUTH_LIP = 8.0, MOUTH_LIP_BARE = 5.5;
-    private static final int MOUTH_LIP_LEAST = 2;
+    static final double MOUTH_LIP = 8.0, MOUTH_LIP_BARE = 5.5;
+    static final int MOUTH_LIP_LEAST = 2;
 
     private static final double MOUTH_SIDE = 2.5;
 
-    private static final class Mouth {
+    static final class Mouth {
         double in;
 
         double side, hill;
@@ -211,9 +254,11 @@ public class HydrologyManager {
         double flare;
 
         double top = Double.MAX_VALUE, thick = Double.MAX_VALUE;
+
+        double lipShare = 1.0;
     }
 
-    private static double lipWear(double thick) {
+    static double lipWear(double thick) {
         final double t = Math.max(0.0, 1.0 - thick / MOUTH_LIP);
         return MOUTH_LIP * 0.5 * t * t;
     }
@@ -260,7 +305,7 @@ public class HydrologyManager {
         return m;
     }
 
-    private static int portalLean(Mouth m, WatershedPath.RiverNodeData data, double vaultR, double crown, int ground) {
+    static int portalLean(Mouth m, WatershedPath.RiverNodeData data, double vaultR, double crown, int ground) {
         if (m == null) return Integer.MAX_VALUE;
         final double t = data.distance / vaultR;
         final double arch = data.y + (t < 1.0 ? TUNNEL_WAIST + (crown - TUNNEL_WAIST) * Math.sqrt(1.0 - t * t)
@@ -312,6 +357,46 @@ public class HydrologyManager {
         return RIVER_BED_NOISE.getValue((x + 512.0) * 0.14, (z - 512.0) * 0.14) * CAVE_ROUGH;
     }
 
+    static final class Vault {
+        double r, h;
+        Mouth mouth;
+
+        double crown(WatershedPath path, WatershedPath.RiverNodeData data) {
+            return h + rampLevel(path, data) - data.y;
+        }
+    }
+
+    static Vault vaultAt(WatershedPath path, WatershedPath.RiverNodeData data, double chanW, double ledge, double x, double z,
+            int ground) {
+        final double vaultSwell = RIVER_BED_NOISE.getValue(x * 0.02, z * 0.02) * CAVE_SWELL;
+        final double wallRough = RIVER_BED_NOISE.getValue(x * 0.18, z * 0.18) * CAVE_ROUGH;
+
+        final double plainH = vaultPlain(path, data, chanW) + vaultSwell + caveRoofRough(x, z);
+        final double chamber = caveChamber(x, z) * Mth.clamp((ground - data.y - plainH - CHAMBER_CRUST_LEAST)
+                / (CHAMBER_CRUST_FULL - CHAMBER_CRUST_LEAST), 0.0, 1.0) * awayFromFalls(path, data.nodeIndex);
+        final double vaultH0 = plainH + CHAMBER_HIGH * chamber;
+        double flare = Mth.clamp(1.0 - (ground - (data.y + vaultH0)) / PORTAL_CRUST, 0.0, 1.0);
+
+        if (flare > 0.0) {
+            final double room = ground - keptCrust(path, data.nodeIndex) - data.y - vaultH0;
+            flare = Math.min(flare, Math.max(0.0, room / PORTAL_FLARE));
+        }
+        final Vault v = new Vault();
+
+        v.mouth = mouthAt(path, data, chanW, x, z);
+        final double mouthFlare = v.mouth != null ? v.mouth.flare : 0.0;
+        double wider = vaultSwell + wallRough + PORTAL_FLARE * flare + CHAMBER_WIDE * chamber;
+        wider += mouthFlare * Math.max(0.0, MOUTH_WIDE - wider);
+
+        v.r = chanW + Math.max(1.0, ledge + wider);
+        v.h = Math.max(TUNNEL_WAIST + 2.0, vaultH0 + PORTAL_FLARE * flare + MOUTH_HIGH * mouthFlare);
+        return v;
+    }
+
+    static int ledgeRise(double s) {
+        return (int) Math.round(TUNNEL_WAIST * (1.0 - Math.cos(s * Math.PI / 2.0)));
+    }
+
     private static double caveChamber(double x, double z) {
         final double n = RIVER_BED_NOISE.getValue((x - 1024.0) * CHAMBER_SCALE, (z + 2048.0) * CHAMBER_SCALE);
         final double t = Mth.clamp((n - CHAMBER_FROM) / (CHAMBER_FULL - CHAMBER_FROM), 0.0, 1.0);
@@ -329,8 +414,10 @@ public class HydrologyManager {
     private static final double BANK_TALUS = 1.0;
     private static final double LEVEE_TALUS = 0.5;
 
-    private static final double LEVEE_CREST = 2.0;
     private static final double LEVEE_SHOULDER = 3.0;
+
+    private static final int LEVEE_LOW = 4, LEVEE_HIGH = 8;
+    private static final double LEVEE_RUN = 6.0;
 
     private static final double OPEN_BANK_MEET_MARGIN = 2.0;
 
@@ -338,16 +425,6 @@ public class HydrologyManager {
 
     private static double bankMeet(double halfWidth) {
         return Math.max(BANK_MEET_MIN, BANK_MEET_PER_WIDTH * halfWidth);
-    }
-
-    private static int sealDepth(double dOut, double halfWidth) {
-        final int deep = Math.max(SEAL_MIN, (int) Math.round(SEAL_PER_WIDTH * halfWidth));
-        final double t = Math.min(1.0, Math.max(0.0, dOut) / bankMeet(halfWidth));
-        return (int) Math.round(deep - (deep - 1) * t);
-    }
-
-    private static int sealJitter(double x, double z) {
-        return (int) Math.round(RIVER_BED_NOISE.getValue(x * 0.4, z * 0.4) * 3.5);
     }
 
     public static boolean holdsWater(RiverCarving c) {
@@ -795,9 +872,6 @@ public class HydrologyManager {
             }
         }
     }
-
-    private static final int SEAL_MIN = 5;
-    private static final double SEAL_PER_WIDTH = 5.0;
 
     private static final int MAX_BANK_CUT = 8;
 
@@ -1278,18 +1352,36 @@ public class HydrologyManager {
         if (generator == null || randomState == null)
             return false;
         try {
-            final net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome = com.AdamNew.dynamicwaters.terrain.PointMemo
-                    .seaBiome(generator, x >> 2, HydrologyManager.getSeaLevel() >> 2, z >> 2, randomState);
-            if (biome.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || biome.is(net.minecraft.tags.BiomeTags.IS_RIVER)
-                    || biome.is(net.minecraft.world.level.biome.Biomes.RIVER)
-                    || biome.is(net.minecraft.world.level.biome.Biomes.FROZEN_RIVER))
-                return true;
-
-            final net.minecraft.resources.ResourceLocation id = biome.unwrapKey()
-                    .map(net.minecraft.resources.ResourceKey::location).orElse(null);
-            return id != null && (id.getPath().contains("ocean") || id.getPath().contains("river"));
+            return isMouthBiome(com.AdamNew.dynamicwaters.terrain.PointMemo
+                    .seaBiome(generator, x >> 2, HydrologyManager.getSeaLevel() >> 2, z >> 2, randomState));
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    private static boolean isMouthBiome(net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
+        if (biome.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || biome.is(net.minecraft.tags.BiomeTags.IS_RIVER)
+                || biome.is(net.minecraft.world.level.biome.Biomes.RIVER)
+                || biome.is(net.minecraft.world.level.biome.Biomes.FROZEN_RIVER))
+            return true;
+
+        final net.minecraft.resources.ResourceLocation id = biome.unwrapKey()
+                .map(net.minecraft.resources.ResourceKey::location).orElse(null);
+        return id != null && (id.getPath().contains("ocean") || id.getPath().contains("river"));
+    }
+
+    public static final int MOUTH = 1, NO_MOUTH = 0, MOUTH_UNKNOWN = -1;
+
+    public static int mouthBiomeOfLand(net.minecraft.world.level.chunk.ChunkGenerator generator, int x, int z,
+            net.minecraft.world.level.levelgen.RandomState randomState) {
+        if (generator == null || randomState == null) return NO_MOUTH;
+        try {
+            final net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome = com.AdamNew.dynamicwaters.terrain.PointMemo
+                    .seaBiome(generator, x >> 2, HydrologyManager.getSeaLevel() >> 2, z >> 2, randomState);
+            return isMouthBiome(biome) ? MOUTH
+                    : biome.is(com.AdamNew.dynamicwaters.platform.ModTags.IS_UNDERGROUND) ? MOUTH_UNKNOWN : NO_MOUTH;
+        } catch (Exception e) {
+            return MOUTH_UNKNOWN;
         }
     }
 
@@ -1328,6 +1420,13 @@ public class HydrologyManager {
 
         return seaLevel - 1 - top <= POOL_FILL_DEPTH && !keepsStandingWater(biome)
                 && poolClear(cx, cz, generator, randomState);
+    }
+
+    public static boolean poolFilledAt(int cx, int cz, int seaLevel,
+            net.minecraft.world.level.chunk.ChunkGenerator generator,
+            net.minecraft.world.level.levelgen.RandomState randomState) {
+        return com.AdamNew.dynamicwaters.Config.ENABLE_watersheds.get() && generator != null && randomState != null
+                && poolPoint(cx, cz, seaLevel, generator, randomState) && poolBody(cx, cz, seaLevel, generator, randomState);
     }
 
     private static boolean poolPoint(int cx, int cz, int seaLevel,
@@ -1429,41 +1528,27 @@ public class HydrologyManager {
         return filled;
     }
 
-    private static final int CAVE_GUARD_REACH = 8;
-    private static final int CAVE_GUARD_DEPTH = 12;
+    public static final int CAVE_OPENING_DEPTH = 6;
 
-    public static int[] caveGuard(RiverCarving[] carvings) {
-        final int[] own = new int[256];
-        for (int i = 0; i < 256; i++) {
-            final RiverCarving c = carvings[i];
-            own[i] = c != null && c.modifies ? c.waterLevel : Integer.MIN_VALUE;
-        }
-        final int[] rows = new int[256];
-        for (int z = 0; z < 16; z++) {
-            for (int x = 0; x < 16; x++) {
-                int m = Integer.MIN_VALUE;
-                for (int nx = Math.max(0, x - CAVE_GUARD_REACH); nx <= Math.min(15, x + CAVE_GUARD_REACH); nx++) {
-                    m = Math.max(m, own[nx + z * 16]);
+    private static final int CAVE_OPENING_REACH = 16;
+
+    public static java.util.List<WatershedLake> lakesByChunk(int startX, int startZ, double margin,
+            net.minecraft.world.level.chunk.ChunkGenerator generator, net.minecraft.world.level.LevelHeightAccessor level,
+            net.minecraft.world.level.levelgen.RandomState randomState) {
+        java.util.List<WatershedLake> near = java.util.List.of();
+        final int mrx = Math.floorDiv(startX, WATERSHED_REGION_SIZE), mrz = Math.floorDiv(startZ, WATERSHED_REGION_SIZE);
+        for (int dx = -WATERSHED_SCAN_RADIUS; dx <= WATERSHED_SCAN_RADIUS; dx++) {
+            for (int dz = -WATERSHED_SCAN_RADIUS; dz <= WATERSHED_SCAN_RADIUS; dz++) {
+                for (WatershedLake lake : getWatershedRegion(mrx + dx, mrz + dz, generator, level, randomState).lakes) {
+                    if (startX - margin > lake.maxX || startX + 16 + margin < lake.minX || startZ - margin > lake.maxZ
+                            || startZ + 16 + margin < lake.minZ || !laysLake(lake, WORLD_SEA_LEVEL)) continue;
+                    if (near.isEmpty()) near = new java.util.ArrayList<>();
+                    near.add(lake);
                 }
-                rows[x + z * 16] = m;
-            }
-        }
-        final int[] near = new int[256];
-        for (int z = 0; z < 16; z++) {
-            for (int x = 0; x < 16; x++) {
-                int m = Integer.MIN_VALUE;
-                for (int nz = Math.max(0, z - CAVE_GUARD_REACH); nz <= Math.min(15, z + CAVE_GUARD_REACH); nz++) {
-                    m = Math.max(m, rows[x + nz * 16]);
-                }
-                near[x + z * 16] = m;
             }
         }
         return near;
     }
-
-    public static final int CAVE_OPENING_DEPTH = 6;
-
-    private static final int CAVE_OPENING_REACH = 16;
 
     public static float[] caveOpeningSamples(int startX, int startZ,
             net.minecraft.world.level.chunk.ChunkGenerator generator,
@@ -1500,16 +1585,6 @@ public class HydrologyManager {
         if (lowland == null) return false;
         final double reach = normalRiverWaterRadius(Math.sqrt(lowland.widthSq())) + CAVE_OPENING_REACH;
         return lowland.distSq() < reach * reach;
-    }
-
-    public static void cancelCaves(net.minecraft.world.level.chunk.ChunkAccess chunk, int x, int z, int top, int level,
-            net.minecraft.world.level.block.state.BlockState ground, java.util.BitSet protectedBlocks, int minH) {
-        final net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
-        for (int y = top - 1; y >= Math.max(minH, level - CAVE_GUARD_DEPTH); y--) {
-            if (protectedBlocks != null && protectedBlocks.get(y - minH)) continue;
-            final net.minecraft.world.level.block.state.BlockState here = chunk.getBlockState(pos.set(x, y, z));
-            if (here.isAir() || !here.getFluidState().isEmpty()) chunk.setBlockState(pos, ground, false);
-        }
     }
 
     public static final int SHAFT_DEPTH = 3;
@@ -1622,9 +1697,14 @@ public class HydrologyManager {
 
     public static int fillHollow(net.minecraft.world.level.chunk.ChunkAccess chunk, int x, int z, int top, int floor,
             net.minecraft.world.level.block.state.BlockState ground, java.util.BitSet protectedBlocks, int minH) {
+        return fillHollow(chunk, x, z, top, Integer.MIN_VALUE, floor, ground, protectedBlocks, minH);
+    }
+
+    public static int fillHollow(net.minecraft.world.level.chunk.ChunkAccess chunk, int x, int z, int top, int from, int floor,
+            net.minecraft.world.level.block.state.BlockState ground, java.util.BitSet protectedBlocks, int minH) {
         final net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
         int filled = top;
-        for (int y = top + 1; y <= floor; y++) {
+        for (int y = Math.max(top + 1, from); y <= floor; y++) {
             if (protectedBlocks != null && y >= minH && protectedBlocks.get(y - minH)) continue;
             final net.minecraft.world.level.block.state.BlockState here = chunk.getBlockState(pos.set(x, y, z));
             if (!here.isAir() && here.getFluidState().isEmpty()) break;
@@ -1857,18 +1937,49 @@ public class HydrologyManager {
         return out;
     }
 
+    private static final String LAB_CARVE_TO = System.getProperty("dynamicwaters.labCarveTo");
+
     public static boolean labCarveHere(int x, int z) {
-        if (LAB_CARVE_AT == null) return false;
+        if (LAB_CARVE_AT == null || LAB_CARVE_TO != null) return false;
         for (int[] r : LAB_CARVE_AT) {
             if (x >= r[0] && z >= r[1] && x <= r[2] && z <= r[3]) return true;
         }
         return false;
     }
 
+    private static void labPass(double x, double z, com.AdamNew.dynamicwaters.river.RiverGraphEdge path, int run, int rl,
+            double distance, double valleyShare, double gorge, int slopeY, int originalY) {
+        if (!labCarveHere(Mth.floor(x), Mth.floor(z))) return;
+        com.mojang.logging.LogUtils.getLogger().info("Dynamic Waters lab: pass {} {} edge {},{} run {} rl {} d {} valley {} gorge {} slope {} orig {}",
+                Mth.floor(x), Mth.floor(z), Math.round(path.source().x()), Math.round(path.source().y()), run, rl,
+                Math.round(distance * 10) / 10.0, valleyShare, gorge, slopeY, originalY);
+    }
+
     public static void labCarveColumns(net.minecraft.server.level.ServerLevel level) {
         if (LAB_CARVE_AT == null) return;
         final net.minecraft.world.level.chunk.ChunkGenerator gen = level.getChunkSource().getGenerator();
         final net.minecraft.world.level.levelgen.RandomState rs = level.getChunkSource().randomState();
+        if (LAB_CARVE_TO != null) {
+            final int every = Integer.getInteger("dynamicwaters.labCarveEvery", 1);
+            final String all = java.util.Arrays.stream(LAB_CARVE_AT).parallel().map(r -> {
+                final StringBuilder sb = new StringBuilder();
+                for (int z = r[1]; z <= r[3]; z += every) {
+                    for (int x = r[0]; x <= r[2]; x += every) {
+                        final int ground = CoarseHeightField.surfaceAt(x, z, gen, rs) - 1;
+                        final RiverCarving c = calculateRiverCarving(x, z, ground, level.getSeaLevel(), gen, level, rs);
+                        sb.append(x).append(' ').append(z).append(" orig ").append(ground).append(" targetY=").append(c.targetY)
+                                .append(" waterLevel=").append(c.waterLevel).append(c.fallFace ? " fallFace=true\n" : "\n");
+                    }
+                }
+                return sb.toString();
+            }).collect(java.util.stream.Collectors.joining());
+            try {
+                java.nio.file.Files.writeString(java.nio.file.Path.of(LAB_CARVE_TO), all);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return;
+        }
         for (int[] r : LAB_CARVE_AT) {
             for (int z = r[1]; z <= r[3]; z++) {
                 for (int x = r[0]; x <= r[2]; x++) {
@@ -2146,7 +2257,11 @@ public class HydrologyManager {
         REGION_GENERATION.incrementAndGet();
     }
 
-    private static net.minecraft.world.level.levelgen.synth.SimplexNoise RIVER_BED_NOISE;
+    static int cachesCleared() {
+        return groundEpoch;
+    }
+
+    static net.minecraft.world.level.levelgen.synth.SimplexNoise RIVER_BED_NOISE;
     private static net.minecraft.world.level.levelgen.synth.SimplexNoise PILLAR_NOISE;
     private static net.minecraft.world.level.levelgen.synth.SimplexNoise SPELEOTHEM_NOISE;
 
@@ -2267,6 +2382,53 @@ public class HydrologyManager {
             mine.complete(null);
             TILE_BUILDS.remove(tileKey, mine);
         }
+    }
+
+    private static final double FAR_PLAN_ON = BasinTile.TILE_SIZE * 0.5;
+
+    static void planForFarLand(int minX, int minZ, int size, double x, double z,
+            net.minecraft.world.level.chunk.ChunkGenerator generator,
+            net.minecraft.world.level.LevelHeightAccessor level,
+            net.minecraft.world.level.levelgen.RandomState randomState) {
+        if (!com.AdamNew.dynamicwaters.Config.ENABLE_watersheds.get() || !terrainRivers) return;
+        final int near = WATERSHED_REGION_SIZE * WATERSHED_SCAN_RADIUS;
+        final int tx0 = Math.floorDiv(minX - near, BasinTile.TILE_SIZE), tx1 = Math.floorDiv(minX + size + near, BasinTile.TILE_SIZE);
+        final int tz0 = Math.floorDiv(minZ - near, BasinTile.TILE_SIZE), tz1 = Math.floorDiv(minZ + size + near, BasinTile.TILE_SIZE);
+        final double reach = Math.hypot(minX + size * 0.5 - x, minZ + size * 0.5 - z) + FAR_PLAN_ON;
+        for (;;) {
+            boolean taken = false;
+            for (int tz = tz0; tz <= tz1; tz++) {
+                for (int tx = tx0; tx <= tx1; tx++) {
+                    if (tilePlanned(tx, tz)) continue;
+                    if (TILE_BUILDS.containsKey(BasinTile.tileKey(tx, tz))) taken = true;
+                    else planTile(tx, tz, generator, level, randomState);
+                }
+            }
+            if (!taken) return;
+            int nextX = 0, nextZ = 0;
+            double nearest = reach;
+            for (int tz = tz0 - 2; tz <= tz1 + 2; tz++) {
+                for (int tx = tx0 - 2; tx <= tx1 + 2; tx++) {
+                    final double off = Math.hypot((tx + 0.5) * BasinTile.TILE_SIZE - x, (tz + 0.5) * BasinTile.TILE_SIZE - z);
+                    if (off >= nearest || tilePlanned(tx, tz) || TILE_BUILDS.containsKey(BasinTile.tileKey(tx, tz))) continue;
+                    nearest = off;
+                    nextX = tx;
+                    nextZ = tz;
+                }
+            }
+            if (nearest >= reach) return;
+            planTile(nextX, nextZ, generator, level, randomState);
+        }
+    }
+
+    private static boolean tilePlanned(int tx, int tz) {
+        return FAILED_TILES.contains(BasinTile.tileKey(tx, tz)) || WATERSHED_REGION_CACHE.containsKey(
+                regionCacheKey(tx * BasinTile.REGIONS_PER_SIDE, tz * BasinTile.REGIONS_PER_SIDE));
+    }
+
+    private static void planTile(int tx, int tz, net.minecraft.world.level.chunk.ChunkGenerator generator,
+            net.minecraft.world.level.LevelHeightAccessor level, net.minecraft.world.level.levelgen.RandomState randomState) {
+        getWatershedRegion(tx * BasinTile.REGIONS_PER_SIDE, tz * BasinTile.REGIONS_PER_SIDE, generator, level, randomState);
     }
 
     private static final java.util.Set<Long> FAILED_TILES = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -2543,8 +2705,12 @@ public class HydrologyManager {
         int lakeLo = 1, lakeHi = 0;
     }
 
+    private static final int KEPT_NODES = 8;
+
     private static void protectedBands(double x, double z, ColumnProtection cp) {
         {
+            final double rough = RiverRock.edgeRough(x, z);
+
             WatershedContext mCtx = evaluateWatershedContext(x, z, null, null, null, true);
             if (mCtx.bestPath != null) {
                 double baseBankWidth = 6.0;
@@ -2556,8 +2722,14 @@ public class HydrologyManager {
                 if (bankWidth < minBank)
                     bankWidth = minBank;
                 double outerBlendWidth = Math.max(15.0, bankWidth * 2.5);
-                if (mCtx.distance < mCtx.width + bankWidth + outerBlendWidth) {
-                    cp.mountainLo = mCtx.bestY - 60;
+                if (mCtx.distance < mCtx.width + bankWidth + outerBlendWidth + 4.0 * rough) {
+                    int lowest = mCtx.bestY;
+                    for (int k = Math.max(0, mCtx.bestNodeIndex - KEPT_NODES); k <= Math.min(mCtx.bestPath.validNodeCount - 1,
+                            mCtx.bestNodeIndex + KEPT_NODES); k++) {
+                        lowest = Math.min(lowest, mCtx.bestPath.segmentsY[k]);
+                    }
+                    cp.mountainLo = lowest - 5 - RiverRock.keptUnder(mCtx.distance - mCtx.width, bankWidth + outerBlendWidth, 9.0)
+                            + (int) Math.round(3.0 * rough);
                     cp.mountainHi = mCtx.bestY + 60;
                 }
             }
@@ -2565,35 +2737,42 @@ public class HydrologyManager {
             WatershedLake lake = findLake(x, z, null, null, null, true);
             if (lake == null) lake = lakeBeside(x, z, Integer.MIN_VALUE, null, null, null, true);
             if (lake != null) {
-                cp.lakeLo = lake.waterY - 12;
+                cp.lakeLo = lake.waterY - 11 + (int) Math.round(3.0 * rough);
                 cp.lakeHi = lake.waterY + 3;
+            }
+
+            final int headWater = com.AdamNew.dynamicwaters.RiverHeadLakes.protectedWater(x, z, WORLD_SEA_LEVEL);
+            if (headWater != Integer.MIN_VALUE) {
+                cp.lakeLo = cp.lakeLo > cp.lakeHi ? headWater - 12 : Math.min(cp.lakeLo, headWater - 12);
+                cp.lakeHi = Math.max(cp.lakeHi, headWater + 3);
             }
 
             java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> nearbyRivers = com.AdamNew.dynamicwaters.MainRivers
                     .riversAt(x, z);
             for (com.AdamNew.dynamicwaters.river.RiverGraphEdge path : nearbyRivers) {
-                final double near = path.width * 1.2 + 25.0;
+                final double near = path.width * 1.2 + 29.0;
                 if (path.fractal().boxDistanceSq(x, z) >= near * near) continue;
                 double rawDistance = Math.sqrt(path.fractal().intersectDistance(x, z));
                 double jitter = getRiverJitter(x, z);
                 double distance = Math.max(0, rawDistance + jitter * (path.width / 10.0));
-                if (distance < path.width + 25.0) {
+                if (distance < path.width + 25.0 + 4.0 * rough) {
                     int riverY = WORLD_SEA_LEVEL - 1;
-                    cp.mainLo = riverY - 10;
+                    cp.mainLo = riverY - 4 - RiverRock.keptUnder(distance - path.width, 29.0, 8.0) + (int) Math.round(3.0 * rough);
                     cp.mainHi = riverY + 65;
                     break;
                 }
             }
 
             if (inGorgeReach(x, z)) {
-                cp.mainLo = WORLD_SEA_LEVEL - 11;
+                cp.mainLo = Math.min(cp.mainLo <= cp.mainHi ? cp.mainLo : Integer.MAX_VALUE,
+                        WORLD_SEA_LEVEL - 6 + (int) Math.round(3.0 * rough));
                 cp.mainHi = Integer.MAX_VALUE;
             }
         }
     }
 
     public static boolean inRavine(double x, double z) {
-        if (Config.NORMAL_RIVER_TUNNELS.get()) return false;
+        if (Config.oldRiverTunnels()) return false;
         final int colX = Mth.floor(x), colZ = Mth.floor(z);
         final int homeRx = Math.floorDiv(colX, WATERSHED_REGION_SIZE), homeRz = Math.floorDiv(colZ, WATERSHED_REGION_SIZE);
         for (int dx = -1; dx <= 1; dx++) {
@@ -2614,7 +2793,7 @@ public class HydrologyManager {
     }
 
     private static net.minecraft.world.phys.Vec3 ravineFlow(double x, int y, double z) {
-        if (Config.NORMAL_RIVER_TUNNELS.get()) return null;
+        if (Config.oldRiverTunnels()) return null;
         final int colX = Mth.floor(x), colZ = Mth.floor(z);
         final int homeRx = Math.floorDiv(colX, WATERSHED_REGION_SIZE), homeRz = Math.floorDiv(colZ, WATERSHED_REGION_SIZE);
         for (int dx = -1; dx <= 1; dx++) {
@@ -2643,7 +2822,7 @@ public class HydrologyManager {
             net.minecraft.world.level.chunk.ChunkGenerator generator,
             net.minecraft.world.level.LevelHeightAccessor level,
             net.minecraft.world.level.levelgen.RandomState randomState) {
-        if (data == null || Config.NORMAL_RIVER_TUNNELS.get() || generator == null || randomState == null) return;
+        if (data == null || Config.oldRiverTunnels() || generator == null || randomState == null) return;
         for (WatershedPath p : data.allPaths) {
             if (p.ravine != null || p.validNodeCount < 2) continue;
             if (entersGorge(p, WORLD_SEA_LEVEL, generator, level, randomState)) {
@@ -2653,11 +2832,11 @@ public class HydrologyManager {
     }
 
     public static boolean inGorgeReach(double x, double z) {
-        if (Config.NORMAL_RIVER_TUNNELS.get()) return false;
+        if (Config.oldRiverTunnels()) return false;
         final net.minecraft.world.level.chunk.ChunkGenerator gen = getGlobalGenerator();
         final net.minecraft.world.level.levelgen.RandomState rs = getGlobalRandomState();
         if (gen == null || rs == null) return false;
-        final double[] onRiver = new double[2];
+        final double[] onRiver = new double[3];
         final boolean valleys = com.AdamNew.dynamicwaters.terrain.LowlandCut.anyValley();
         for (com.AdamNew.dynamicwaters.river.RiverGraphEdge path : com.AdamNew.dynamicwaters.MainRivers
                 .riversAt(x, z)) {
@@ -2665,7 +2844,8 @@ public class HydrologyManager {
             final double reach = path.maxWaterRadius() + (valleyHere ? valleyReach() + VALLEY_WARP + 1.0
                     : GORGE_REACH + GORGE_SEAL + 4.0 + (path.delta() ? DELTA_GORGE_FLATS : 0.0));
             if (path.fractal().boxDistanceSq(x, z) >= reach * reach) continue;
-            final double dSq = path.fractal().nearestPoint(x, z, onRiver);
+            final double dSq = path.nearTunnel() ? path.nearestOpen(-1, x, z, reach * reach, onRiver)
+                    : path.fractal().nearestPoint(x, z, onRiver);
             if (dSq >= reach * reach) continue;
             final double riverGround = coarseGroundAt(onRiver[0], onRiver[1], gen, rs);
             final double[] s = CUT_SHARES.get();
@@ -2735,7 +2915,7 @@ public class HydrologyManager {
 
     public static double valleyGroundAt(double x, double z, double ground,
             net.minecraft.world.level.chunk.ChunkGenerator gen, net.minecraft.world.level.levelgen.RandomState rs) {
-        if (!com.AdamNew.dynamicwaters.terrain.LowlandCut.anyValley() || Config.NORMAL_RIVER_TUNNELS.get()) {
+        if (!com.AdamNew.dynamicwaters.terrain.LowlandCut.anyValley() || Config.oldRiverTunnels()) {
             return Double.MAX_VALUE;
         }
         final int seaLevel = getSeaLevel();
@@ -2755,7 +2935,8 @@ public class HydrologyManager {
 
             final boolean levelled = path.levelled();
             for (int run = 0, runs = levelled ? path.runs() : 1; run < runs; run++) {
-                final double dSq = levelled ? path.nearestInRun(run, x, z, reach * reach, onRiver)
+                final double dSq = path.nearTunnel() ? path.nearestOpen(levelled ? run : -1, x, z, reach * reach, onRiver)
+                        : levelled ? path.nearestInRun(run, x, z, reach * reach, onRiver)
                         : path.fractal().nearestPoint(x, z, onRiver);
                 if (dSq >= reach * reach) continue;
                 final int raise = path.runRaise(run);
@@ -2770,7 +2951,7 @@ public class HydrologyManager {
                 if (faced == Double.POSITIVE_INFINITY) continue;
                 final double out = Math.max(0.0, faced - r);
                 double cut = lowlandRouteGround(x, z, ground, out, r, out, r, riverGround, s[0], s[1], seaLevel, false,
-                        raise, levelled ? stepGorgeAt(path, raise, x, z, d) : 0.0);
+                        raise, cutGorge(path, levelled, raise, x, z, d), mouthGorge(path, x, z, d));
                 if (high != null) {
                     final int held = high.hold(path, seaLevel - 1 + raise, out);
                     if (held > cut) cut = Math.min(ground, held);
@@ -2824,7 +3005,8 @@ public class HydrologyManager {
                 }
             }
         }
-        return hold;
+
+        return Math.max(hold, com.AdamNew.dynamicwaters.RiverHeadLakes.rimHold(x, z, seaLevel, generator, randomState));
     }
 
     private static boolean lakeDrainsHere(WatershedLake lake, double x, double z,
@@ -2950,7 +3132,7 @@ public class HydrologyManager {
     public static boolean carvedRiver(WatershedPath p, net.minecraft.world.level.chunk.ChunkGenerator generator,
             net.minecraft.world.level.levelgen.RandomState randomState) {
         if (feedsDelta(p, generator, dummyAccessor, randomState)) return false;
-        return Config.NORMAL_RIVER_TUNNELS.get() || !leftDry(p, getSeaLevel(), generator, dummyAccessor, randomState);
+        return Config.oldRiverTunnels() || !leftDry(p, getSeaLevel(), generator, dummyAccessor, randomState);
     }
 
     public static double mountainWidthAt(WatershedPath p, double x, double z) {
@@ -3021,6 +3203,18 @@ public class HydrologyManager {
         return lip;
     }
 
+    private static int lipTop(WatershedLake lake, double x, double z, int ground, double riverGap,
+            net.minecraft.world.level.chunk.ChunkGenerator generator,
+            net.minecraft.world.level.levelgen.RandomState randomState) {
+        final int bx = Mth.floor(x), bz = Mth.floor(z);
+        final int fall = (int) Math.floor(Math.max(0.0, lake.waterDistance(bx, bz) - 0.5) / LAKE_LIP_FALL);
+        final int top = Math.max(ground, lake.waterY - (int) Math.min(fall, Math.max(0.0, riverGap - LAKE_LIP_BY_RIVER)));
+        return top >= lake.waterY || generator != null && randomState != null
+                && !LakeHollows.besideWater(lake, bx, bz, generator, randomState) ? top : lake.waterY;
+    }
+
+    private static final double LAKE_LIP_FALL = 1.5, LAKE_LIP_BY_RIVER = 3.0;
+
     static long regionGeneration() {
         return REGION_GENERATION.get();
     }
@@ -3051,6 +3245,23 @@ public class HydrologyManager {
     private static final double HEAD_WATER_FROM = 20.0;
 
     private static final double HEAD_TIP_POWER = 1.6;
+
+    private static final double HEAD_THIN = 0.95;
+
+    private static final double HEAD_SKIN = 3.0;
+
+    private static double headWater(double full, double taper, boolean tip) {
+        return taper <= 0.0 ? 0.0 : Math.max(Math.min(full, HEAD_THIN), full * (tip ? Math.pow(taper, HEAD_TIP_POWER) : taper));
+    }
+
+    private static double fedWater(double dist, double from, double tipLen, double least, double full, double widen, double own) {
+        return Math.max(own, dist >= from ? least + (full - least) * Math.pow((dist - from) / widen, HEAD_TIP_POWER)
+                : headWater(least, Math.min(1.0, (dist - (from - tipLen)) / tipLen), true));
+    }
+
+    private static double lowlandBed(int level, double bowl, double noise) {
+        return Math.min(level - 0.5, level - bowl + noise);
+    }
     private static final double HEAD_DEPTH_PER_RADIUS = 0.9;
     private static final double HEAD_CLOSE = 0.45;
     private static final double HEAD_SLOT = 0.45;
@@ -3072,13 +3283,15 @@ public class HydrologyManager {
     }
 
     public static double routeWaterRadius(com.AdamNew.dynamicwaters.river.RiverGraphEdge edge, double x, double z) {
-        final double r = waterRadiusAt(edge, x, z);
+        return routeWaterRadius(edge, waterRadiusAt(edge, x, z), x, z);
+    }
+
+    public static double routeWaterRadius(com.AdamNew.dynamicwaters.river.RiverGraphEdge edge, double r, double x, double z) {
         final com.AdamNew.dynamicwaters.river.RiverGraphEdge head = edge.headEdge();
         if (head == null || edge.delta()) return r;
         final double dist = Math.hypot(x - head.source().x(), z - head.source().y());
         if (dist >= HEAD_TAPER) return r;
-        final double taper = Math.max(0.0, (dist - HEAD_WATER_FROM) / (HEAD_TAPER - HEAD_WATER_FROM));
-        return r * (Config.NORMAL_RIVER_TUNNELS.get() ? taper : Math.pow(taper, HEAD_TIP_POWER));
+        return headWater(r, (dist - HEAD_WATER_FROM) / (HEAD_TAPER - HEAD_WATER_FROM), !Config.oldRiverTunnels());
     }
 
     private static final double TREE_OFF_BANK = 1.0;
@@ -3087,6 +3300,24 @@ public class HydrologyManager {
     public static boolean treeKeptOff(com.AdamNew.dynamicwaters.river.RiverContext ctx, double x, double z) {
         final double r = Math.min(TREE_OFF_WIDTH * Math.sqrt(ctx.widthSq()), flowWaterRadius(ctx.edge(), x, z) + TREE_OFF_BANK);
         return ctx.distSq() < r * r;
+    }
+
+    private static final int TREE_OFF_OVER = 15;
+
+    private static final double TREE_OFF_FALL = 8.0;
+
+    public static int treeOffUnder(com.AdamNew.dynamicwaters.river.RiverGraphEdge edge, double x, double z, int seaLevel) {
+        int raise = edgeRaiseAt(edge, x, z);
+        final float[] s = edge.steps();
+        if (s != null) {
+            final double reach = waterRadiusAt(edge, x, z) + TREE_OFF_FALL;
+            for (int k = 0; k + com.AdamNew.dynamicwaters.river.RiverGraphEdge.STEP_FLOATS <= s.length;
+                    k += com.AdamNew.dynamicwaters.river.RiverGraphEdge.STEP_FLOATS) {
+                final double dx = x - s[k], dz = z - s[k + 1];
+                if (dx * dx + dz * dz < reach * reach) raise = Math.max(raise, Math.round(s[k + 3]) + Math.round(s[k + 2]));
+            }
+        }
+        return seaLevel + raise + TREE_OFF_OVER;
     }
 
     public static boolean inHeadTaper(com.AdamNew.dynamicwaters.river.RiverGraphEdge edge, double x, double z) {
@@ -3186,27 +3417,38 @@ public class HydrologyManager {
         final double dist = Math.hypot(x - head.source().x(), z - head.source().y());
         if (dist >= HEAD_TAPER + HEAD_FEED_WIDEN) return r;
         final HeadFeed feed = headFeed(head, generator, level, randomState);
-        return feed == NO_FEED ? r : fedWaterRadius(edge, head, x, z, dist, feed);
+        return feed == NO_FEED ? r : fedWaterRadius(edge, head, x, z, dist, feed, r);
     }
 
-    private static double flowWaterRadius(com.AdamNew.dynamicwaters.river.RiverGraphEdge edge, double x, double z) {
+    static double flowWaterRadius(com.AdamNew.dynamicwaters.river.RiverGraphEdge edge, double x, double z) {
         final double r = routeWaterRadius(edge, x, z);
         final com.AdamNew.dynamicwaters.river.RiverGraphEdge head = edge.headEdge();
-        if (head == null || edge.delta() || Config.NORMAL_RIVER_TUNNELS.get()) return r;
+        if (head == null || edge.delta() || Config.oldRiverTunnels()) return r;
         final double dist = Math.hypot(x - head.source().x(), z - head.source().y());
         if (dist >= HEAD_TAPER + HEAD_FEED_WIDEN) return r;
         final HeadFeed feed = headFeed(head, null, null, null, true);
-        return feed == NO_FEED ? r : fedWaterRadius(edge, head, x, z, dist, feed);
+        return feed == NO_FEED ? r : fedWaterRadius(edge, head, x, z, dist, feed, r);
+    }
+
+    private static double flowWaterRadiusMost(com.AdamNew.dynamicwaters.river.RiverGraphEdge edge, double x, double z,
+            double round) {
+        final com.AdamNew.dynamicwaters.river.RiverGraphEdge head = edge.headEdge();
+        if (head != null && !edge.delta()) {
+            final double dx = x - head.source().x(), dz = z - head.source().y(), fed = HEAD_TAPER + HEAD_FEED_WIDEN + round;
+            if (dx * dx + dz * dz <= fed * fed) return Double.MAX_VALUE;
+        }
+        return edge.maxWaterRadius();
     }
 
     private static double fedWaterRadius(com.AdamNew.dynamicwaters.river.RiverGraphEdge edge,
-            com.AdamNew.dynamicwaters.river.RiverGraphEdge head, double x, double z, double dist, HeadFeed feed) {
+            com.AdamNew.dynamicwaters.river.RiverGraphEdge head, double x, double z, double dist, HeadFeed feed, double own) {
         final double maxRadius = waterRadiusAt(edge, x, z);
         final double fedFrom = feed.distToSource() - feed.width();
         final double widen = Math.max(HEAD_FEED_WIDEN, HEAD_TAPER - fedFrom);
         if (dist >= fedFrom + widen) return maxRadius;
         final double least = Math.min(maxRadius, feed.width() * HEAD_FEED_MARGIN);
-        final double tipLen = fedTipLen(least, fedFrom, feedUnderStep(head, feed));
+        final double[] under = feedUnderStep(head, feed);
+        final double tipLen = fedTipLen(least, fedFrom, under);
 
         double along = dist, closer = 0.0;
         final double[] past = new double[2];
@@ -3215,10 +3457,7 @@ public class HydrologyManager {
             closer = dist - past[0];
             along = past[1];
         }
-        if (along >= fedFrom) {
-            return closer + least + (maxRadius - least) * Math.pow((along - fedFrom) / widen, HEAD_TIP_POWER);
-        }
-        return closer + least * Math.pow(Mth.clamp((along - (fedFrom - tipLen)) / tipLen, 0.0, 1.0), HEAD_TIP_POWER);
+        return closer + fedWater(along, fedFrom, tipLen, least, maxRadius, widen, under == null ? own : 0.0);
     }
 
     private static final java.util.concurrent.ConcurrentHashMap<Long, HeadFeed> HEAD_FEEDS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -3589,7 +3828,11 @@ public class HydrologyManager {
     }
 
     public static int lowlandWaterY(double x, double z, int seaLevel) {
-        final java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> edges = MainRivers.riversAt(x, z);
+        return lowlandWaterY(MainRivers.riversAt(x, z), x, z, seaLevel);
+    }
+
+    static int lowlandWaterY(java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> edges, double x, double z,
+            int seaLevel) {
         boolean raised = false;
         for (com.AdamNew.dynamicwaters.river.RiverGraphEdge edge : edges) {
             if (edge.raised()) {
@@ -3601,8 +3844,11 @@ public class HydrologyManager {
         double nearest = Double.MAX_VALUE;
         com.AdamNew.dynamicwaters.river.RiverGraphEdge river = null;
         for (com.AdamNew.dynamicwaters.river.RiverGraphEdge edge : edges) {
+            final double toBox = Math.sqrt(edge.fractal().boxDistanceSq(x, z));
+
+            if (Math.max(0.0, toBox - flowWaterRadiusMost(edge, x, z, 0.0)) >= nearest) continue;
             final double r = edge.delta() ? edge.deltaRadius(x, z) : flowWaterRadius(edge, x, z);
-            final double box = Math.max(0.0, Math.sqrt(edge.fractal().boxDistanceSq(x, z)) - r);
+            final double box = Math.max(0.0, toBox - r);
             if (box >= nearest) continue;
             final double out = Math.sqrt(edge.fractal().intersectDistance(x, z)) - r;
             if (out < nearest) {
@@ -3611,6 +3857,23 @@ public class HydrologyManager {
             }
         }
         return river == null ? seaLevel - 1 : edgeWaterY(river, x, z, seaLevel);
+    }
+
+    private static final double CHUNK_HALF = 7.5 * Math.sqrt(2.0) + 0.1;
+
+    static java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> levelRiversIn(
+            java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> edges, int chunkX, int chunkZ) {
+        final double x = (chunkX << 4) + 7.5, z = (chunkZ << 4) + 7.5;
+        double near = Double.MAX_VALUE;
+        for (com.AdamNew.dynamicwaters.river.RiverGraphEdge edge : edges) {
+            if (edge.fractal().boxDistanceSq(x, z) < near) near = Math.min(near, edge.fractal().intersectDistance(x, z));
+        }
+        final double reach = Math.sqrt(near) + 2.0 * CHUNK_HALF;
+        final java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> out = new java.util.ArrayList<>();
+        for (com.AdamNew.dynamicwaters.river.RiverGraphEdge edge : edges) {
+            if (Math.sqrt(edge.fractal().boxDistanceSq(x, z)) - flowWaterRadiusMost(edge, x, z, CHUNK_HALF) < reach) out.add(edge);
+        }
+        return out;
     }
 
     public static boolean riverSplitHoldsTree(double x, double z) {
@@ -4013,10 +4276,14 @@ public class HydrologyManager {
     private static final ThreadLocal<GorgeProfile> GORGE_PROFILE = ThreadLocal.withInitial(GorgeProfile::new);
 
     private static int gorgeWallY(double x, double z, double dOut, int originalY, int waterY, double depth) {
+        return gorgeWallY(x, z, dOut, originalY, waterY, depth, 0.0);
+    }
+
+    private static int gorgeWallY(double x, double z, double dOut, int originalY, int waterY, double depth, double mouth) {
         final GorgeProfile p = GORGE_PROFILE.get();
         p.lastSteep = false;
-        final double style = Mth.clamp(0.65 + 0.9 * RIVER_BED_NOISE.getValue(x * 0.004 + 1234.5, z * 0.004 - 987.6),
-                0.0, 1.0);
+        final double style = Math.max(mouth, Mth.clamp(
+                0.65 + 0.9 * RIVER_BED_NOISE.getValue(x * 0.004 + 1234.5, z * 0.004 - 987.6), 0.0, 1.0));
         p.rough = GORGE_ROUGH * (0.7 * RIVER_BED_NOISE.getValue(x * 0.12 + 300.0, z * 0.12 - 300.0)
                 + 0.3 * RIVER_BED_NOISE.getValue(x * 0.33 - 500.0, z * 0.33 + 500.0));
 
@@ -4924,7 +5191,7 @@ public class HydrologyManager {
         final int base = seaLevel - 1 + raise;
         if (ground <= base || out <= 0.0) return ground;
         return openRouteGround(x, z, ground, out, r, coarseGroundAt(on[0], on[1], generator, randomState), base,
-                river.delta(), coarseGroundAt(x, z, generator, randomState), raise, 0.0);
+                river.delta(), coarseGroundAt(x, z, generator, randomState), raise, 0.0, 0.0);
     }
 
     public static double gorgeShare(double riverGround) {
@@ -4935,7 +5202,7 @@ public class HydrologyManager {
     public static double lowlandGorgeAt(com.AdamNew.dynamicwaters.river.RiverGraphEdge edge, double x, double z,
             net.minecraft.world.level.chunk.ChunkGenerator generator,
             net.minecraft.world.level.levelgen.RandomState randomState, double[] ground) {
-        if (Config.NORMAL_RIVER_TUNNELS.get() || edge.delta()) return 0.0;
+        if (Config.oldRiverTunnels() || edge.delta()) return 0.0;
         final double g = coarseGroundAt(x, z, generator, randomState);
         ground[0] = g;
         final double[] s = new double[2];
@@ -4947,11 +5214,51 @@ public class HydrologyManager {
         return edge.gorges() == null ? share : Math.max(share, stepGorgeAt(edge, (int) raise, x, z, 0.0));
     }
 
+    public static boolean lowlandTunnelAt(com.AdamNew.dynamicwaters.river.RiverGraphEdge edge, double x, double z,
+            net.minecraft.world.level.chunk.ChunkGenerator generator,
+            net.minecraft.world.level.levelgen.RandomState randomState) {
+        if (edge.delta()) return false;
+        final boolean old = Config.oldRiverTunnels();
+        if (!old && !com.AdamNew.dynamicwaters.terrain.LowlandCut.anyTunnel()) return false;
+        final double g = coarseGroundAt(x, z, generator, randomState);
+        if (old) return g >= Config.NORMAL_RIVER_CANYON_HEIGHT.get() + 4.0;
+        final double[] s = new double[2];
+        cutSharesAt(edge, x, z, x, z, g, generator, randomState, s);
+        return s[1] >= 0.5;
+    }
+
+    private static final double MOUTH_SEEN = 16.0;
+
+    public static int[] mouthNear(WatershedPath path, double x, double z, double limitSq) {
+        final int n = roofAway(path).length;
+        int mouth = -1, open = 0;
+        double best = limitSq;
+        for (int k = 0; k + 1 < n; k++) {
+            final boolean here = roofedNode(path, k);
+            if (here == roofedNode(path, k + 1)) continue;
+            final int at = here ? k : k + 1;
+            final double dx = path.segmentsX[at] - x, dz = path.segmentsZ[at] - z;
+            if (dx * dx + dz * dz >= best) continue;
+            best = dx * dx + dz * dz;
+            mouth = at;
+            open = here ? 1 : -1;
+        }
+        if (mouth < 0) return null;
+        int stand = mouth + open;
+        while (stand + open >= 0 && stand + open < n && !roofedNode(path, stand + open)
+                && Math.abs(path.segmentsY[stand + open] - path.segmentsY[mouth]) <= 1
+                && Math.abs(stand - mouth) * WatershedPath.NODE_SPACING < MOUTH_SEEN) {
+            stand += open;
+        }
+        return new int[] { Mth.floor(path.segmentsX[mouth]), path.segmentsY[mouth], Mth.floor(path.segmentsZ[mouth]),
+                Mth.floor(path.segmentsX[stand]), path.segmentsY[stand] + 1, Mth.floor(path.segmentsZ[stand]) };
+    }
+
     public static double lowlandRouteGround(double x, double z, double ground, double dOut, double waterRadius,
             double valleyOut, double valleyRadius, double riverGround, double valley, double tunnel, int seaLevel,
             boolean delta) {
         return lowlandRouteGround(x, z, ground, dOut, waterRadius, valleyOut, valleyRadius, riverGround, valley, tunnel,
-                seaLevel, delta, 0, 0.0);
+                seaLevel, delta, 0, 0.0, 0.0);
     }
 
     public static double cutGroundOf(com.AdamNew.dynamicwaters.river.RiverGraphEdge river, double x, double z, double ground,
@@ -4966,7 +5273,8 @@ public class HydrologyManager {
         final int runs = raiseAs >= 0 ? 1 : river.runs();
         double low = ground;
         for (int run = 0; run < runs; run++) {
-            final double d = Math.sqrt(raiseAs >= 0 ? river.fractal().nearestPointIn(x, z, 0.0, Double.POSITIVE_INFINITY, on)
+            final double d = Math.sqrt(river.nearTunnel() ? river.nearestOpen(raiseAs >= 0 ? -1 : run, x, z, Double.MAX_VALUE, on)
+                    : raiseAs >= 0 ? river.fractal().nearestPointIn(x, z, 0.0, Double.POSITIVE_INFINITY, on)
                     : river.nearestInRun(run, x, z, on));
             final double waterR = routeWaterRadius(river, x, z);
             final double out = d - waterR;
@@ -4986,14 +5294,15 @@ public class HydrologyManager {
                 tunnel = shares[1];
             }
             low = Math.min(low, lowlandRouteGround(x, z, ground, out, waterR, d - fullR, fullR, riverGround, valley, tunnel,
-                    seaLevel, river.delta(), raise, raiseAs >= 0 ? 0.0 : stepGorgeAt(river, raise, x, z, d)));
+                    seaLevel, river.delta(), raise, cutGorge(river, raiseAs < 0, raise, x, z, d),
+                    mouthGorge(river, x, z, d)));
         }
         return low;
     }
 
     public static double lowlandRouteGround(double x, double z, double ground, double dOut, double waterRadius,
             double valleyOut, double valleyRadius, double riverGround, double valley, double tunnel, int seaLevel,
-            boolean delta, int raise, double stepGorge) {
+            boolean delta, int raise, double stepGorge, double mouth) {
         final double base = seaLevel - 1 + raise;
         if (ground <= base) return ground;
         final double v = delta ? 0.0 : valley * (1.0 - stepGorge), t = delta ? 0.0 : tunnel, g = 1.0 - v - t;
@@ -5012,13 +5321,13 @@ public class HydrologyManager {
         }
         if (g > 0.0) {
             out += g * (dOut <= 0.0 ? ground : openRouteGround(x, z, ground, dOut, waterRadius, riverGround, base, delta,
-                    ground, raise, stepGorge));
+                    ground, raise, stepGorge, mouth));
         }
         return out;
     }
 
     private static double openRouteGround(double x, double z, double ground, double dOut, double waterRadius,
-            double riverGround, double base, boolean delta, double climb, int raise, double stepGorge) {
+            double riverGround, double base, boolean delta, double climb, int raise, double stepGorge, double mouth) {
         final double bank = Math.min(ground, base + ChannelForm.bankRise(dOut, ground - base,
                 delta ? DELTA_PLAIN : bankMeet(waterRadius), delta ? DELTA_PLAIN_SLOPE : BANK_TALUS));
         final double gorge = Math.max(gorgeShare(riverGround - raise), stepGorge);
@@ -5027,7 +5336,7 @@ public class HydrologyManager {
 
         final double depth = gorgeClimb(Math.max(8.0, (riverGround - base) * 1.1 + 6.0), climb, (int) base);
         final double shore = Config.RIVER_BEACHES.get() && waterRadius >= BEACH_WATER_MIN ? beachWidth(x, z) : 0.0;
-        final int wallY = gorgeWallY(x, z, dOut - shore, Mth.floor(ground), (int) base, depth);
+        final int wallY = gorgeWallY(x, z, dOut - shore, Mth.floor(ground), (int) base, depth, mouth);
         return bank + (Math.min(wallY, ground) - bank) * gorge;
     }
 
@@ -5262,7 +5571,7 @@ public class HydrologyManager {
         return (int) Math.round(TUNNEL_WAIST + (vaultH - TUNNEL_WAIST) * Math.sqrt(1.0 - t * t));
     }
 
-    private static int vaultTop(WatershedPath path, WatershedPath.RiverNodeData data, Mouth mouth, double vaultR,
+    static int vaultTop(WatershedPath path, WatershedPath.RiverNodeData data, Mouth mouth, double vaultR,
             double vaultH, int ground, double x, double z) {
         int level = data.y;
         final int last = Math.min(path.validNodeCount - 1, data.nodeIndex + TUNNEL_LOOK_NODES);
@@ -5282,7 +5591,7 @@ public class HydrologyManager {
 
         if (mouth != null && (crust > TUNNEL_CRUST || mouth.in < MOUTH_RUN)) {
             final int under = Math.max(data.y + Math.max(TUNNEL_LEAST_CLEAR, arch), level + Math.min(arch, FALL_ROOF_CLEAR));
-            mouth.thick = Math.min(mouth.top, ground) - under;
+            mouth.thick = (Math.min(mouth.top, ground) - under) * mouth.lipShare;
             return mouth.thick < 0.5 * MOUTH_LIP ? skyY : under + (int) Math.round(lipWear(mouth.thick));
         }
         final int low = vaultRoof(data.distance, vaultR, Math.max(TUNNEL_WAIST + 2.0, Math.min(centre, ground - crust - data.y)));
@@ -5301,10 +5610,13 @@ public class HydrologyManager {
                 && c.bankOver - TUNNEL_UNDER_CRUST >= Math.min(c.vaultArch, c.vaultLeast);
     }
 
+    private static final int VAULT_END_NODES = 15;
+
     private static int vaultOver(RiverCarving c, WatershedPath path, WatershedPath.RiverNodeData data, Mouth mouth,
             double vaultR, double vaultH, int ground, double x, double z) {
         final int top = vaultTop(path, data, mouth, vaultR, vaultH, ground, x, z);
         if (mouth != null) c.lipThick = Math.min(c.lipThick, mouth.thick);
+        c.vaultEnds |= path.hitMainRiver && data.nodeIndex <= VAULT_END_NODES;
         c.vaultArch = Math.max(c.vaultArch, top);
         c.vaultLeast = Math.max(c.vaultLeast, data.y + vaultRoof(data.distance, vaultR,
                 Math.max(TUNNEL_WAIST + 2.0, Math.min(vaultH, Config.MOUNTAIN_TUNNEL_HEIGHT.get()))));
@@ -5374,13 +5686,16 @@ public class HydrologyManager {
         final double rock = Math.max(TUNNEL_CRUST, ground - data.y - crown);
         final double thin = (SKYLIGHT_CRUST + SKYLIGHT_EASE_CRUST - rock) / SKYLIGHT_EASE_CRUST;
         if (thin <= 0.0) return 0;
-        final double t = (skylightAt(x, z) - SKYLIGHT_EASE_FROM) / (SKYLIGHT_FROM - SKYLIGHT_EASE_FROM);
+        final double wide = Mth.clamp((path.segmentWidths[data.nodeIndex] - SKYLIGHT_WIDE_FROM)
+                / (SKYLIGHT_WIDE_FULL - SKYLIGHT_WIDE_FROM), 0.0, 1.0);
+        final double t = (skylightAt(x, z) - SKYLIGHT_WIDE * wide - SKYLIGHT_EASE_FROM)
+                / (SKYLIGHT_FROM - SKYLIGHT_EASE_FROM);
         if (t <= 0.0) return 0;
         final double in = Math.min(1.0, t) * Math.min(1.0, beside) * deepShare(path, data);
         return (int) Math.round((rock + TUNNEL_UNDER_CRUST) * Math.min(1.0, thin) * in * in);
     }
 
-    private static int skylightLean(WatershedPath path, WatershedPath.RiverNodeData data, double vaultR, double vaultH,
+    static int skylightLean(WatershedPath path, WatershedPath.RiverNodeData data, double vaultR, double vaultH,
             double x, double z, int ground) {
         final int sink = skylightSink(path, data, vaultR,
                 vaultH + rampLevel(path, data) - data.y - caveRoofRough(x, z), x, z, ground);
@@ -5396,11 +5711,13 @@ public class HydrologyManager {
                 skylightLean(path, data, vaultR, vaultH, x, z, ground));
     }
 
-    private static final int TUNNEL_LEAST_CLEAR = 4;
+    static final int TUNNEL_LEAST_CLEAR = 4;
     private static final int SKYLIGHT_CRUST = 10;
 
     private static final int SKYLIGHT_CLEAR_NODES = 5, SKYLIGHT_CLEAR_EASE = 4;
     private static final double SKYLIGHT_SCALE = 0.048, SKYLIGHT_FROM = 0.76;
+
+    private static final double SKYLIGHT_WIDE = 0.5, SKYLIGHT_WIDE_FROM = 2.0, SKYLIGHT_WIDE_FULL = 7.0;
 
     private static double skylightAt(double x, double z) {
         return RIVER_BED_NOISE.getValue((x + 5555.0) * SKYLIGHT_SCALE, (z - 6630.0) * SKYLIGHT_SCALE);
@@ -5456,6 +5773,8 @@ public class HydrologyManager {
 
         public boolean fallLedge = false;
 
+        public boolean fallFace = false;
+
         public boolean fallLip = false;
 
         public int raisedWater = Integer.MIN_VALUE;
@@ -5478,6 +5797,21 @@ public class HydrologyManager {
 
         public double waterEdge = Double.MAX_VALUE;
 
+        public double rockOut = Double.MAX_VALUE, rockHigh = 0.0;
+        public int rockLevel = Integer.MIN_VALUE;
+
+        void rock(double out, int water, double roof) {
+            if (out >= rockOut) return;
+            rockOut = out;
+            rockLevel = water;
+            rockHigh = roof;
+        }
+
+        RiverCarving rockOf(RiverCarving c) {
+            if (c != this) rock(c.rockOut, c.rockLevel, c.rockHigh);
+            return this;
+        }
+
         public double mountainEdge = Double.MAX_VALUE;
         public int mountainEdgeY = Integer.MIN_VALUE;
         public double mountainEdgeSlope = 0.0;
@@ -5491,6 +5825,8 @@ public class HydrologyManager {
 
         public RiverCarving vault;
 
+        public RiverCarving low;
+
         public int bankOver = Integer.MAX_VALUE, vaultFloor = Integer.MAX_VALUE;
         public int vaultArch = Integer.MIN_VALUE, vaultLeast = Integer.MIN_VALUE;
 
@@ -5498,9 +5834,14 @@ public class HydrologyManager {
         public boolean lipSide = false;
 
         public boolean openChannel = false;
+
+        int overGround = Integer.MIN_VALUE, lowRoof = Integer.MIN_VALUE, lowFloor = Integer.MAX_VALUE;
+
+        double wayIn = 0.0;
+        boolean vaultEnds = false;
     }
 
-    private static final int TUNNEL_UNDER_CRUST = 4;
+    static final int TUNNEL_UNDER_CRUST = 4;
 
     private static boolean tunnelHere(RiverCarving c, int originalY) {
         final int top = underTop(c.cavernRoofY, c.isMainRiverWater ? c.waterLevel : Integer.MIN_VALUE);
@@ -5537,30 +5878,6 @@ public class HydrologyManager {
         return carve(x, z, originalY, seaLevel, generator, level, randomState, true, true);
     }
 
-    public static int[] roughWater(net.minecraft.world.level.Level level, net.minecraft.world.level.chunk.ChunkGenerator generator,
-            net.minecraft.world.level.levelgen.RandomState randomState, int x, int z, int cell, int ground) {
-        if (!riversIn(level) || generator == null || randomState == null) return null;
-        final double cx = x + cell * 0.5, cz = z + cell * 0.5;
-        final int sea = generator.getSeaLevel();
-        final RiverCarving carving = calculateRiverCarving(cx, cz, ground, sea, generator, level, randomState);
-        if (carving.modifies && !carving.isWatershedWall && carving.waterLevel > carving.targetY) {
-            return new int[] { carving.targetY, carving.waterLevel };
-        }
-        if (cell <= 1) return null;
-        final double reach = cell * 0.5;
-        final com.AdamNew.dynamicwaters.river.RiverContext lowland = MainRivers.findNearest(cx, cz, generator, level, randomState);
-        if (lowland != null && Math.sqrt(lowland.distSq()) < flowWaterRadius(lowland.edge(), cx, cz) + reach) {
-            final int water = edgeWaterY(lowland.edge(), cx, cz, sea);
-            return new int[] { Math.min(ground, water - 2), water };
-        }
-        final WatershedContext mountain = evaluateWatershedContext(cx, cz, generator, level, randomState, false);
-        if (mountain.bestPath != null && mountain.distance < mountain.width + reach) {
-            final int water = mountain.bestPath.getClosestNodeData(cx, cz).y;
-            if (water >= sea - 1) return new int[] { Math.min(ground, water - 1), water };
-        }
-        return null;
-    }
-
     public static RiverCarving lowlandCut(double x, double z, int ground, int seaLevel,
             net.minecraft.world.level.chunk.ChunkGenerator generator,
             net.minecraft.world.level.levelgen.RandomState randomState) {
@@ -5568,7 +5885,7 @@ public class HydrologyManager {
     }
 
     public static boolean nearRiverHead(double x, double z, double margin) {
-        final double reach = HEAD_TAPER + (Config.NORMAL_RIVER_TUNNELS.get() ? 0.0 : HEAD_FEED_WIDEN) + margin;
+        final double reach = HEAD_TAPER + (Config.oldRiverTunnels() ? 0.0 : HEAD_FEED_WIDEN) + margin;
         for (com.AdamNew.dynamicwaters.river.RiverGraphEdge path : MainRivers.riversAt(x, z)) {
             if (path.sourceEdge()) continue;
             final double dx = x - path.source().x(), dz = z - path.source().y();
@@ -5578,7 +5895,7 @@ public class HydrologyManager {
     }
 
     public static boolean lowlandMayReach(double x, double z) {
-        final boolean gorgeMode = !Config.NORMAL_RIVER_TUNNELS.get();
+        final boolean gorgeMode = !Config.oldRiverTunnels();
 
         final boolean valleys = gorgeMode && com.AdamNew.dynamicwaters.terrain.LowlandCut.anyValley();
         for (com.AdamNew.dynamicwaters.river.RiverGraphEdge path : MainRivers.riversAt(x, z)) {
@@ -5594,7 +5911,7 @@ public class HydrologyManager {
 
     private static final WatershedContext NO_MOUNTAIN_RIVER = new WatershedContext();
 
-    private static RiverCarving uncut(int originalY, int seaLevel) {
+    static RiverCarving uncut(int originalY, int seaLevel) {
         final RiverCarving c = new RiverCarving();
         c.targetY = originalY;
         c.waterLevel = seaLevel - 1;
@@ -5622,21 +5939,29 @@ public class HydrologyManager {
         final long lowlandStart = System.nanoTime();
         lowlandPass(result, x, z, originalY, seaLevel, generator, level, randomState, whole, jitter, floorNoise, columnLake,
                 foundLake);
+
+        if (com.AdamNew.dynamicwaters.river.RiverGraphEdge.anyTunnel()) {
+            final RiverCarving open = result;
+            result = LowlandTunnels.lay(result, x, z, originalY, seaLevel, floorNoise);
+            if (result.low != null && (!overTunnels || !whole && !result.modifies)) result = result.low;
+            result.rockOf(open);
+        }
         if (!whole) return result;
         WatershedStats.lowlandPassNanos.add(System.nanoTime() - lowlandStart);
         return carveOn(result, x, z, originalY, seaLevel, generator, level, randomState, overTunnels, carveStart,
-                foundLake, dugShore, columnLake);
+                foundLake, dugShore, columnLake).rockOf(result);
     }
 
     private static final double STEP_GORGE_RUN = 72.0, STEP_GORGE_HOLD = 20.0, STEP_GORGE_DROP = 6.0;
 
     private static final double STEP_PLUNGE_RUN = 14.0, STEP_PLUNGE_PER = 0.2, STEP_PLUNGE_MOST = 5.0;
 
-    private static final int STEP_RAPID = 2;
+    static final int STEP_RAPID = 2;
 
-    private static final double STEP_LIP = 2.5;
+    static final double STEP_LIP = 2.5;
 
-    private static final double STEP_SILL_RUN = 6.0, STEP_SILL_TICK = 1.5, STEP_SILL_FOOT = 7.0, STEP_SILL_BEHIND = 3.0;
+    static final double STEP_SILL_RUN = 6.0, STEP_SILL_TICK = 1.5, STEP_SILL_FOOT = 7.0, STEP_SILL_BEHIND = 3.0,
+            STEP_SILL_NEXT = 2.0;
 
     public static double stepGorgeAt(com.AdamNew.dynamicwaters.river.RiverGraphEdge river, int raise, double x, double z,
             double distance) {
@@ -5649,6 +5974,7 @@ public class HydrologyManager {
             final double dSq = dx * dx + dz * dz;
             if (dSq >= far * far) continue;
             most = Math.max(most, 1.0 - Math.max(0.0, Math.sqrt(dSq) - distance - STEP_GORGE_HOLD) / fade);
+            if (most >= 1.0) return most;
         }
         final float[] s = river.steps();
         if (s == null || most >= 1.0) return most;
@@ -5661,6 +5987,60 @@ public class HydrologyManager {
                     * Mth.clamp((s[k + 2] - 1.0) / STEP_GORGE_DROP, 0.0, 1.0));
         }
         return most;
+    }
+
+    public static double cutGorge(com.AdamNew.dynamicwaters.river.RiverGraphEdge river, boolean levelled, int raise, double x,
+            double z, double distance) {
+        final double steps = levelled ? stepGorgeAt(river, raise, x, z, distance) : 0.0;
+        return river.nearTunnel() ? Math.max(steps, mouthGorgeAt(river, x, z, distance)) : steps;
+    }
+
+    private static final double MOUTH_GORGE_HOLD = 24.0, MOUTH_GORGE_RUN = 90.0;
+
+    public static double mouthGorge(com.AdamNew.dynamicwaters.river.RiverGraphEdge river, double x, double z, double distance) {
+        return river.nearTunnel() ? mouthGorgeAt(river, x, z, distance) : 0.0;
+    }
+
+    public static double pastMouth(double distance, double tunnel, double radius, float[] mouths, double x, double z) {
+        final double past = distance - tunnel;
+        final double beside = 1.0 - Mth.clamp((tunnel - radius - MOUTH_GORGE_HOLD) / (MOUTH_GORGE_RUN - MOUTH_GORGE_HOLD), 0.0, 1.0);
+        if (past <= 0.0 || beside <= 0.0) return distance;
+        final double wander = 1.0 + MOUTH_CLOSE_WANDER * Mth.clamp(
+                RIVER_BED_NOISE.getValue(x * STEP_FACE_WANDER_SCALE + 911.0, z * STEP_FACE_WANDER_SCALE - 377.0), -1.0, 1.0);
+        double further = past * past / MOUTH_CLOSE;
+        double end = Double.MAX_VALUE;
+        for (int k = 0; mouths != null && k < mouths.length; k += 2) {
+            end = Math.min(end, Math.hypot(x - mouths[k], z - mouths[k + 1]));
+        }
+        final double own = 1.0 - Math.max(0.0, end - distance) / MOUTH_HEAD_NEAR;
+        if (own > 0.0) {
+            final double in = Math.sqrt(distance * distance - tunnel * tunnel);
+            further = Math.max(further, own * (MOUTH_HEAD * in + in * in / MOUTH_HEAD_BACK));
+        }
+        return distance + further * wander * beside * beside * (3.0 - 2.0 * beside);
+    }
+
+    private static final double MOUTH_CLOSE = 70.0, MOUTH_CLOSE_WANDER = 0.5;
+    private static final double MOUTH_HEAD = 1.0, MOUTH_HEAD_BACK = 30.0, MOUTH_HEAD_NEAR = 12.0;
+
+    public static double beforeMouth(double distance, double radius, float[] mouths, double ox, double oz) {
+        if (mouths == null || distance <= radius) return 0.0;
+        double near = MOUTH_AHEAD;
+        for (int k = 0; k < mouths.length; k += 2) near = Math.min(near, Math.hypot(ox - mouths[k], oz - mouths[k + 1]));
+        final double t = 1.0 - near / MOUTH_AHEAD;
+        return MOUTH_AHEAD_IN * (distance - radius) * t * t * (3.0 - 2.0 * t);
+    }
+
+    private static final double MOUTH_AHEAD = 32.0, MOUTH_AHEAD_IN = 0.9;
+
+    private static double mouthGorgeAt(com.AdamNew.dynamicwaters.river.RiverGraphEdge river, double x, double z, double distance) {
+        final float[] m = river.tunnelMouths();
+        double most = 0.0;
+        for (int k = 0; m != null && k < m.length; k += 2) {
+            final double dx = x - m[k], dz = z - m[k + 1], past = Math.sqrt(dx * dx + dz * dz) - distance;
+            most = Math.max(most, 1.0 - Mth.clamp((past - MOUTH_GORGE_HOLD) / (MOUTH_GORGE_RUN - MOUTH_GORGE_HOLD), 0.0, 1.0));
+        }
+        return most * most * (3.0 - 2.0 * most);
     }
 
     private static final int GORGE_RAISE = 12;
@@ -5718,7 +6098,7 @@ public class HydrologyManager {
                 * Math.min(1.0, 1.0 - past / STEP_POOL_RUN);
     }
 
-    private static final double HEAD_STEP_WET = 8.0;
+    private static final double HEAD_STEP_WET = 12.0;
 
     private static final double STEP_HEAD_TIP = 20.0, STEP_HEAD_TAPER = 64.0;
 
@@ -5741,6 +6121,23 @@ public class HydrologyManager {
             if (e == path) break;
         }
         return Double.NaN;
+    }
+
+    private static boolean dryAbove(com.AdamNew.dynamicwaters.river.RiverGraphEdge path,
+            com.AdamNew.dynamicwaters.river.RiverGraphEdge head, int raise, double dryTo) {
+        final double sx = head.source().x(), sz = head.source().y();
+        com.AdamNew.dynamicwaters.river.RiverGraphEdge e = head;
+        for (int hops = 0; e != null && hops < RAISED_HOLD_HOPS; hops++, e = e.drainEdge()) {
+            final float[] s = e.steps();
+            final int own = s == null ? 0 : Math.min(s.length,
+                    com.AdamNew.dynamicwaters.river.RiverGraphEdge.STEP_FLOATS * (e.runs() - 1));
+            for (int k = 0; k < own; k += com.AdamNew.dynamicwaters.river.RiverGraphEdge.STEP_FLOATS) {
+                if (Math.hypot(s[k] - sx, s[k + 1] - sz) >= dryTo) return false;
+                if (Math.round(s[k + 3]) + Math.round(s[k + 2]) == raise) return true;
+            }
+            if (e == path) return false;
+        }
+        return false;
     }
 
     private static double stepFaceUp(com.AdamNew.dynamicwaters.river.RiverGraphEdge river, int raise, double x, double z,
@@ -5822,6 +6219,16 @@ public class HydrologyManager {
         double x, z;
         int seaLevel;
 
+        public static java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> within(
+                java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> rivers, double x0, double x1, double z0, double z1) {
+            final java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> in = new java.util.ArrayList<>();
+            for (com.AdamNew.dynamicwaters.river.RiverGraphEdge e : rivers) {
+                if (!e.raised() || e.delta()) continue;
+                if (e.fractal().boxGap(x0, x1, z0, z1) < e.maxWaterRadius() + RAISED_HOLD_REACH + 1.0) in.add(e);
+            }
+            return in;
+        }
+
         public static HighWaters near(java.util.List<com.AdamNew.dynamicwaters.river.RiverGraphEdge> rivers, double x, double z,
                 int seaLevel, double[] on) {
             HighWaters h = null;
@@ -5863,20 +6270,11 @@ public class HydrologyManager {
         }
 
         public int hold(com.AdamNew.dynamicwaters.river.RiverGraphEdge path, int rl, double lowOut) {
-            return hold(path, rl, lowOut, false);
-        }
-
-        public int holdOverFall(com.AdamNew.dynamicwaters.river.RiverGraphEdge path, int rl, double lowOut) {
-            return hold(path, rl, lowOut, true);
-        }
-
-        private int hold(com.AdamNew.dynamicwaters.river.RiverGraphEdge path, int rl, double lowOut, boolean fallOnly) {
             int hold = Integer.MIN_VALUE;
             for (int i = 0; i < count; i++) {
                 if (level[i] <= rl) continue;
 
-                if (drainsInto(edge[i], path) ? !overFall(path, level[i], rl) && (fallOnly || byJunction(edge[i], path))
-                        : fallOnly) continue;
+                if (drainsInto(edge[i], path) && !overFall(edge[i], path, level[i], rl) && byJunction(edge[i], path)) continue;
                 final double o = out[i];
                 double h = level[i] + 1 + RAISED_RISE * Math.min(o, RAISED_HOLD) - RAISED_SPUR * Math.max(0.0, o - RAISED_HOLD);
 
@@ -5902,14 +6300,19 @@ public class HydrologyManager {
                     * (1.0 - Mth.clamp((side - ESCARP_SIDE) / ESCARP_SIDE_FADE, 0.0, 1.0));
         }
 
-        private boolean overFall(com.AdamNew.dynamicwaters.river.RiverGraphEdge path, int high, int rl) {
-            final float[] s = path.steps();
-            if (s == null) return false;
-            final int own = Math.min(s.length, com.AdamNew.dynamicwaters.river.RiverGraphEdge.STEP_FLOATS * (path.runs() - 1));
-            for (int k = 0; k < own; k += com.AdamNew.dynamicwaters.river.RiverGraphEdge.STEP_FLOATS) {
-                if (s[k + 2] < STEP_RAPID || seaLevel - 1 + s[k + 3] <= rl) continue;
-                final int top = seaLevel - 1 + path.runRaise(k / com.AdamNew.dynamicwaters.river.RiverGraphEdge.STEP_FLOATS);
-                if (top <= high) return true;
+        private boolean overFall(com.AdamNew.dynamicwaters.river.RiverGraphEdge from,
+                com.AdamNew.dynamicwaters.river.RiverGraphEdge path, int high, int rl) {
+            com.AdamNew.dynamicwaters.river.RiverGraphEdge e = from;
+            for (int hops = 0; e != null && hops < RAISED_HOLD_HOPS; hops++, e = e.drainEdge()) {
+                final float[] s = e.steps();
+                final int own = s == null ? 0
+                        : Math.min(s.length, com.AdamNew.dynamicwaters.river.RiverGraphEdge.STEP_FLOATS * (e.runs() - 1));
+                for (int k = 0; k < own; k += com.AdamNew.dynamicwaters.river.RiverGraphEdge.STEP_FLOATS) {
+                    if (s[k + 2] < STEP_RAPID || seaLevel - 1 + s[k + 3] <= rl) continue;
+                    final int top = seaLevel - 1 + e.runRaise(k / com.AdamNew.dynamicwaters.river.RiverGraphEdge.STEP_FLOATS);
+                    if (top <= high) return true;
+                }
+                if (e == path) break;
             }
             return false;
         }
@@ -5990,6 +6393,24 @@ public class HydrologyManager {
                 if (edgeLevel[k] < w) o = Math.min(o, Math.max(0.0, edgeOut[k]));
             }
             return o;
+        }
+
+        double fallOut(int w) {
+            double fall = Double.MAX_VALUE, step = Double.MAX_VALUE;
+            for (int k = 0; k < edges; k++) {
+                if (edgeLevel[k] >= w) continue;
+                final double out = Math.max(0.0, edgeOut[k]);
+                if (w - edgeLevel[k] >= STEP_RAPID) fall = Math.min(fall, out);
+                else step = Math.min(step, out);
+            }
+            return step + STEP_SILL_NEXT < fall ? Double.MAX_VALUE : fall;
+        }
+
+        boolean underRapid(int w) {
+            for (int k = 0; k < edges; k++) {
+                if (edgeLevel[k] > w && edgeLevel[k] - w < STEP_RAPID && edgeOut[k] < 0.0) return true;
+            }
+            return false;
         }
 
         int coverOver(int w) {
@@ -6115,6 +6536,20 @@ public class HydrologyManager {
         }
     }
 
+    private static boolean overTunnel(com.AdamNew.dynamicwaters.river.RiverGraphEdge path, double x, double z) {
+        final double[] on = new double[3];
+        path.fractal().nearestPointAlong(x, z, on);
+        return path.tunnelAt(on[2]);
+    }
+
+    static double lowlandBowl(double radius) {
+        return Math.min(NORMAL_RIVER_DEPTH, HEAD_DEPTH_PER_RADIUS * radius) * RIVER_SCALE.lowlandDepth();
+    }
+
+    static int sillAt(int level, double out) {
+        return level - FALL_LIP_DEPTH - (int) Math.floor(Math.max(0.0, out - 1.0) * FALL_LIP_DEEPEN);
+    }
+
     private static void lowlandPass(RiverCarving result, double x, double z, int originalY, int seaLevel,
             net.minecraft.world.level.chunk.ChunkGenerator generator,
             net.minecraft.world.level.LevelHeightAccessor level,
@@ -6130,7 +6565,7 @@ public class HydrologyManager {
                     ? evaluateWatershedContext(x, z, generator, level, randomState, generator == null)
                     : NO_MOUNTAIN_RIVER;
 
-            final boolean gorgeMode = !Config.NORMAL_RIVER_TUNNELS.get();
+            final boolean gorgeMode = !Config.oldRiverTunnels();
 
             final boolean valleys = gorgeMode && com.AdamNew.dynamicwaters.terrain.LowlandCut.anyValley();
             final boolean cutTunnels = gorgeMode && com.AdamNew.dynamicwaters.terrain.LowlandCut.anyTunnel();
@@ -6207,12 +6642,16 @@ public class HydrologyManager {
                             maxRadius + Math.max(maxRadius, bankMeet(maxRadius) + OPEN_BANK_MEET_MARGIN) + 1.0);
                     runLimit = far * far;
                 }
-                final double runSq = raisedPath ? path.nearestInRun(run, x, z, runLimit, onRiver) : 0.0;
+
+                final boolean tunnelled = path.nearTunnel();
+                final double runSq = tunnelled ? path.nearestOpen(run, x, z, runLimit, onRiver)
+                        : raisedPath ? path.nearestInRun(run, x, z, runLimit, onRiver) : 0.0;
                 if (runSq >= runLimit) {
-                    levels.raised = true;
+                    if (raisedPath) levels.raised = true;
                     continue;
                 }
-                double rawDistance = Math.sqrt(raisedPath ? runSq
+                final boolean overVault = tunnelled && overTunnel(path, x, z);
+                double rawDistance = Math.sqrt(raisedPath || tunnelled ? runSq
                         : gorgeMode ? path.fractal().nearestPoint(x, z, onRiver)
                         : path.fractal().intersectDistance(x, z));
 
@@ -6240,6 +6679,9 @@ public class HydrologyManager {
                         continue;
                     }
                 }
+
+                final double mouth = tunnelled ? mouthGorgeAt(path, x, z, Math.sqrt(runSq)) : 0.0;
+                stepGorge = Math.max(stepGorge, mouth);
 
                 final double valleyDistance = rawDistance;
 
@@ -6279,16 +6721,17 @@ public class HydrologyManager {
                             }
                         }
 
-                        final double fromStep = underStep ? dryStepFrom(path, head, rl - (seaLevel - 1),
-                                fed && under != null ? feed.distToSource()
-                                        : (fed ? fedFrom - tipLen : HEAD_WATER_FROM) + HEAD_STEP_WET, x, z) : Double.NaN;
+                        final double dryTo = fed && under != null ? feed.distToSource()
+                                : (fed ? Math.min(fedFrom - tipLen, HEAD_WATER_FROM) : HEAD_WATER_FROM) + HEAD_STEP_WET;
+                        final double fromStep = underStep ? dryStepFrom(path, head, rl - (seaLevel - 1), dryTo, x, z)
+                                : Double.NaN;
 
                         stepHead = !Double.isNaN(fromStep);
                         if (stepHead && !fed) {
                             if (fromStep < STEP_HEAD_TAPER) {
                                 final double taper = Mth.clamp(
                                         (fromStep - STEP_HEAD_TIP) / (STEP_HEAD_TAPER - STEP_HEAD_TIP), 0.0, 1.0);
-                                waterRadius = maxRadius * (gorgeMode ? Math.pow(taper, HEAD_TIP_POWER) : taper);
+                                waterRadius = headWater(maxRadius, taper, gorgeMode);
                                 canyonRadius = gorgeMode ? waterRadius
                                         : maxRadius * Mth.clamp(fromStep / STEP_HEAD_TAPER, 0.01, 1.0);
                                 wallRadius = waterRadius;
@@ -6302,17 +6745,18 @@ public class HydrologyManager {
 
                             final double taper = Mth.clamp(
                                     (distToSource - HEAD_WATER_FROM) / (HEAD_TAPER - HEAD_WATER_FROM), 0.0, 1.0);
-                            waterRadius = maxRadius * (gorgeMode ? Math.pow(taper, HEAD_TIP_POWER) : taper);
+                            waterRadius = headWater(maxRadius, taper, gorgeMode);
 
                             final double routeRadius = waterRadius;
                             double tipAt = HEAD_WATER_FROM;
+                            if (!fed && raisedPath && dryAbove(path, head, rl - (seaLevel - 1), dryTo)) {
+                                waterRadius = 0.0;
+                                pastTip = Math.max(1.0, dryTo - distToSource);
+                            }
                             if (fed) {
                                 tipAt = fedFrom - tipLen;
-                                waterRadius = distToSource >= fedFrom
-                                        ? least + (maxRadius - least)
-                                                * Math.pow((distToSource - fedFrom) / widen, HEAD_TIP_POWER)
-                                        : least * Math.pow(Mth.clamp((distToSource - tipAt) / tipLen, 0.0, 1.0),
-                                                HEAD_TIP_POWER);
+                                waterRadius = fedWater(distToSource, fedFrom, tipLen, least, maxRadius, widen,
+                                        under == null && !stepHead ? waterRadius : 0.0);
                             } else if (under == null && distToSource >= fedFrom) {
                                 waterRadius = Math.max(waterRadius, least);
                                 canyonRadius = Math.max(canyonRadius, least);
@@ -6323,7 +6767,7 @@ public class HydrologyManager {
 
                                 wallRadius = Math.max(waterRadius, routeRadius);
 
-                                if (!underStep) pastTip = Math.max(0.0, Math.min(tipAt, HEAD_WATER_FROM) - distToSource);
+                                if (!underStep) pastTip = Math.max(pastTip, Math.min(tipAt, HEAD_WATER_FROM) - distToSource);
                                 else if (stepHead) pastTip = Math.max(0.0, tipAt - distToSource);
                                 headSlot = HEAD_SLOT + (1.0 - HEAD_SLOT) * wallRadius / maxRadius;
                             }
@@ -6403,8 +6847,8 @@ public class HydrologyManager {
                 double tunnelFactor = gorgeMode ? tunnelShare
                         : Math.min(1.0, Math.max(0.0, (originalY - Config.NORMAL_RIVER_CANYON_HEIGHT.get()) / 8.0));
 
-                final double split = gorgeMode && tunnelShare < 0.5 && rawDistance < waterRadius && riverSplits(path)
-                        ? riverSplitDepth(path, x, z, maxRadius) : RIVER_SPLIT_NONE;
+                final double split = gorgeMode && tunnelShare < 0.5 && rawDistance < waterRadius && !overVault && riverSplits(path)
+                        ? riverSplitDepth(path, x, z, maxRadius) - (maxRadius - waterRadius) : RIVER_SPLIT_NONE;
 
                 if (!gorgeMode && mCtx.bestPath != null) {
                     double distToWatershed = mCtx.distance - mCtx.width;
@@ -6479,6 +6923,7 @@ public class HydrologyManager {
 
                 final double close = (stepHead ? STEP_HEAD_CLOSE : HEAD_CLOSE) * pastTip;
                 final double edgeOut = distance - canyonRadius + close;
+                if (waterRadius > 0.0) result.rock(distance - waterRadius + close, rl, 0.0);
                 final boolean inCanyon = inReach && (edgeOut < targetBankWidth || edgeOut < 0.0);
                 if (inCanyon || (gorge > 0.0 && distance >= waterRadius)) {
                     double totalWidth = canyonRadius + targetBankWidth;
@@ -6502,9 +6947,11 @@ public class HydrologyManager {
                         result.channelWidth = canyonRadius;
                         result.waterRadius = waterRadius;
                     }
-                    if (waterRadius > 0.0) result.waterEdge = Math.min(result.waterEdge, distance - waterRadius);
 
-                    if (terraced && waterRadius > 0.0) levels.edge(rl, distance - waterRadius, aboveStep);
+                    final double waterOut = overVault ? Math.max(0.0, distance - waterRadius) : distance - waterRadius;
+                    if (waterRadius > 0.0) result.waterEdge = Math.min(result.waterEdge, waterOut);
+
+                    if (terraced && waterRadius > 0.0) levels.edge(rl, waterOut, aboveStep);
 
                     int absoluteRoofY = (int) Math.floor(baselineY + H * arch);
 
@@ -6542,7 +6989,7 @@ public class HydrologyManager {
                         }
                         if (split < bars) result.pointBar = true;
                         if (top < originalY - 1) result.dressCut = true;
-                    } else if (distance < waterRadius) {
+                    } else if (distance < waterRadius && !overVault) {
                         result.isMainRiverWater = true;
                         if (path.delta()) result.deltaWater = true;
                         result.modifies = true;
@@ -6562,7 +7009,7 @@ public class HydrologyManager {
 
                         double bowl = Math.min(NORMAL_RIVER_DEPTH, HEAD_DEPTH_PER_RADIUS * waterRadius)
                                 * RIVER_SCALE.lowlandDepth() * (1.0 - tBed * tBed);
-                        double riverHeight = rl - bowl + clampedFloorNoise;
+                        double riverHeight = lowlandBed(rl, bowl, clampedFloorNoise);
                         if (shallows && !path.delta() && tunnelFactor < 0.5 && split <= 0.0) {
                             RiverRiffles.at(path, x, z, waterRadius, riffle);
                             plunge = Math.max(plunge, riffle[1]);
@@ -6698,7 +7145,7 @@ public class HydrologyManager {
                                 }
                             }
 
-                            final boolean shoreHere = beaches && !path.delta() && tunnelFactor < 0.5 && split <= 0.0
+                            final boolean shoreHere = beaches && !path.delta() && tunnelFactor < 0.5 && split <= 0.0 && !overVault
                                     && columnLake == null && waterRadius >= BEACH_WATER_MIN
                                     && (mCtx.bestPath == null || mCtx.distance > mCtx.width + GORGE_HOLD + 2.0
                                             || mCtx.bestY <= rl);
@@ -6711,12 +7158,12 @@ public class HydrologyManager {
                                 final double wallDepth = path.delta() || generator == null || randomState == null
                                         ? gorgeDepth
                                         : gorgeClimb(gorgeDepth, coarseGroundAt(x, z, generator, randomState), rl);
-                                int wallY = gorgeWallY(x, z, Math.max(0.0, wallOut), originalY, rl, wallDepth);
+                                int wallY = gorgeWallY(x, z, Math.max(0.0, wallOut), originalY, rl, wallDepth, mouth);
                                 boolean steep = GORGE_PROFILE.get().lastSteep;
 
                                 if (headSlot < 1.0 && !stepHead && wallY > rl + HEAD_SLOT_DEPTH) {
                                     final double openOut = headOut - flats;
-                                    final int openY = gorgeWallY(x, z, Math.max(0.0, openOut), originalY, rl, wallDepth);
+                                    final int openY = gorgeWallY(x, z, Math.max(0.0, openOut), originalY, rl, wallDepth, mouth);
                                     final int slotTop = rl + HEAD_SLOT_DEPTH;
                                     if (openY < wallY) {
                                         wallY = Math.max(slotTop, openY);
@@ -6747,13 +7194,13 @@ public class HydrologyManager {
                                         result.gorgeWall = true;
                                         result.gorgeSeal = true;
                                     } else if (gorgeWallY(x, z, wallOut - GORGE_SEAL, originalY,
-                                            rl, wallDepth) < originalY) {
+                                            rl, wallDepth, mouth) < originalY) {
                                         result.gorgeSeal = true;
                                     }
                                 }
                             }
 
-                            final double shoreOut = distance - waterRadius;
+                            final double shoreOut = distance - waterRadius + close;
                             if (shoreHere && slopeY >= rl && originalY >= rl) {
                                 if (shoreOut < shore) {
                                     slopeY = rl;
@@ -6778,11 +7225,13 @@ public class HydrologyManager {
                                 if (held > slopeY) slopeY = Math.min(originalY, held);
                             }
 
-                            if (LAB_CARVE_AT != null && labCarveHere(Mth.floor(x), Mth.floor(z))) {
-                                com.mojang.logging.LogUtils.getLogger().info("Dynamic Waters lab: pass {} {} edge {},{} run {} rl {} d {} valley {} gorge {} slope {} orig {}",
-                                        Mth.floor(x), Mth.floor(z), Math.round(path.source().x()), Math.round(path.source().y()), run, rl,
-                                        Math.round(distance * 10) / 10.0, valleyShare, gorge, slopeY, originalY);
+                            if (slopeY < originalY && !lakeHoldAsked) {
+                                lakeHold = lakeRimHold(x, z, seaLevel, rimLake, generator, level, randomState);
+                                lakeHoldAsked = true;
                             }
+                            if (lakeHold > slopeY) slopeY = Math.min(originalY, lakeHold);
+
+                            if (LAB_CARVE_AT != null) labPass(x, z, path, run, rl, distance, valleyShare, gorge, slopeY, originalY);
 
                             if (valleyShare >= 0.5 ? slopeY < originalY : inCanyon || slopeY < originalY) {
                                 result.modifies = true;
@@ -6790,14 +7239,11 @@ public class HydrologyManager {
                                 if (terraced) levels.cut(rl, slopeY);
                                 result.cavernRoofY = Math.max(result.cavernRoofY, absoluteRoofY);
 
-                                if (valleyShare < 0.5 || shoreOut < VALLEY_SKIN) {
+                                if (pastTip < HEAD_SKIN && (valleyShare < 0.5 || shoreOut < VALLEY_SKIN)) {
                                     result.skinLevel = Math.max(result.skinLevel, rl);
                                 }
 
                                 if (slopeY < originalY - 1 && !(tunnelLedge > 0 && tunnelFactor > 0.8)) result.dressCut = true;
-
-                                result.sealFloorY = Math.min(result.sealFloorY,
-                                        originalY - sealDepth(distance - maxRadius, maxRadius) + sealJitter(x, z));
 
                                 if (gorge > 0.0) {
                                     result.sealFloorY = Math.min(result.sealFloorY, slopeY - 3);
@@ -6838,21 +7284,22 @@ public class HydrologyManager {
                 }
 
                 if (levels.water == w && result.targetY < w) {
-                    final double out = levels.lowerOut(w);
+                    final double out = levels.fallOut(w);
                     if (out < STEP_SILL_RUN) {
                         final int sill = w - FALL_LIP_DEPTH - (int) Math.floor(Math.max(0.0, out - 1.0) * FALL_LIP_DEEPEN);
                         if (sill > result.targetY) result.targetY = Math.min(sill, originalY);
-                        if (out < STEP_SILL_TICK) levels.lip(w);
                     }
+                    if (levels.lowerOut(w) < STEP_SILL_TICK) levels.lip(w);
 
                     final int over = levels.coverOver(w);
                     final double in = levels.inside(w);
                     final double behind = levels.coverIn(w) - in;
-                    if (over != Integer.MIN_VALUE && in < STEP_SILL_FOOT && behind > 0.0) {
+                    if (over != Integer.MIN_VALUE && in < STEP_SILL_FOOT && behind > 0.0 && !levels.underRapid(w)) {
                         final double deep = Math.min(STEP_PLUNGE_MOST, 1.0 + STEP_PLUNGE_PER * (over - w))
                                 * (1.0 - in / STEP_SILL_FOOT) * Math.min(1.0, behind / STEP_SILL_BEHIND);
                         result.targetY = Math.min(result.targetY, (int) Math.floor(w - 1 - deep));
                     }
+                    RiverFallFaces.lay(result, nearbyRivers, x, z, originalY, w, seaLevel, levels.inside(w));
                 }
                 if (result.targetY >= w) result.isMainRiverWater = false;
                 if (levels.lip == w && result.isMainRiverWater) result.fallLip = true;
@@ -6902,7 +7349,9 @@ public class HydrologyManager {
             net.minecraft.world.level.LevelHeightAccessor level,
             net.minecraft.world.level.levelgen.RandomState randomState, boolean overTunnels, long carveStart,
             WatershedLake foundLake, boolean dugShore, WatershedLake columnLake) {
-        final int lowlandTargetY = result.targetY;
+        final int lowlandTargetY = result.overGround != Integer.MIN_VALUE ? result.overGround : result.targetY;
+
+        final boolean lowlandBank = result.modifies && !result.isMainRiverWater && lowlandTargetY < originalY;
         int mountainTargetY = skyY;
         int mountainWaterLevel = Integer.MAX_VALUE;
 
@@ -6921,8 +7370,9 @@ public class HydrologyManager {
 
         int leanTop = Integer.MAX_VALUE, leanFloor = Integer.MIN_VALUE;
 
-        final RiverCarving under = overTunnels && tunnelHere(result, originalY) ? result : null;
-        if (under != null) result = uncut(originalY, seaLevel);
+        final RiverCarving under = result.low != null ? result.low
+                : overTunnels && tunnelHere(result, originalY) ? result : null;
+        if (under == result) result = uncut(originalY, seaLevel);
 
         final boolean columnInLake = columnLake != null && columnLake.inside(x, z)
                 && (columnLake.bedColumn(originalY) || originalY < columnLake.waterY
@@ -6954,7 +7404,7 @@ public class HydrologyManager {
 
         boolean isMountainWater = false;
 
-        final int groundBefore = Math.min(originalY, result.targetY);
+        final int groundBefore = Math.min(originalY, lowlandTargetY);
 
         final int idleRoof = Config.MOUNTAIN_RIVER_TUNNELS.get() && !result.isMainRiverWater && result.cavernRoofY >= originalY
                 && result.targetY >= originalY ? result.cavernRoofY : Integer.MIN_VALUE;
@@ -7003,7 +7453,7 @@ public class HydrologyManager {
 
                         if (feedsDelta(mountainPath, generator, level, randomState)) continue;
 
-                        final boolean rims = !Config.NORMAL_RIVER_TUNNELS.get()
+                        final boolean rims = !Config.oldRiverTunnels()
                                 && cutGorgeAt(mountainPath.segmentsX[0], mountainPath.segmentsZ[0], generator, randomState) >= 0.5;
                         if (rims && leftDry(mountainPath, seaLevel, generator, level, randomState)) continue;
 
@@ -7146,33 +7596,12 @@ public class HydrologyManager {
                                 && (roofedNode(mountainPath, data.nodeIndex) || roofedNode(mountainPath, data.nodeIndex - 1)
                                 || roofedNode(mountainPath, data.nodeIndex + 1));
 
-                        final double vaultSwell = tunnel
-                                ? RIVER_BED_NOISE.getValue(x * 0.02, z * 0.02) * CAVE_SWELL : 0.0;
-                        final double wallRough = tunnel
-                                ? RIVER_BED_NOISE.getValue(x * 0.18, z * 0.18) * CAVE_ROUGH : 0.0;
-                        final double roofRough = tunnel ? caveRoofRough(x, z) : 0.0;
-
-                        final double plainH = Math.max(Config.MOUNTAIN_TUNNEL_HEIGHT.get(), 1.2 * chanW) + vaultSwell + roofRough;
-                        final double chamber = tunnel ? caveChamber(x, z) * Mth.clamp((groundBefore - data.y - plainH
-                                - CHAMBER_CRUST_LEAST) / (CHAMBER_CRUST_FULL - CHAMBER_CRUST_LEAST), 0.0, 1.0)
-                                * awayFromFalls(mountainPath, data.nodeIndex) : 0.0;
-                        final double vaultH0 = tunnel ? plainH + CHAMBER_HIGH * chamber : 0.0;
-                        double flare = tunnel
-                                ? Mth.clamp(1.0 - (groundBefore - (data.y + vaultH0)) / PORTAL_CRUST, 0.0, 1.0)
-                                : 0.0;
-
-                        if (flare > 0.0) {
-                            final double room = groundBefore - keptCrust(mountainPath, data.nodeIndex) - data.y - vaultH0;
-                            flare = Math.min(flare, Math.max(0.0, room / PORTAL_FLARE));
-                        }
-
-                        final Mouth mouth = tunnel ? mouthAt(mountainPath, data, chanW, x, z) : null;
-                        final double mouthFlare = mouth != null ? mouth.flare : 0.0;
-                        double wider = vaultSwell + wallRough + PORTAL_FLARE * flare + CHAMBER_WIDE * chamber;
-                        wider += mouthFlare * Math.max(0.0, MOUTH_WIDE - wider);
-
-                        final double vaultR = chanW + Math.max(1.0, (tunnel ? Config.MOUNTAIN_TUNNEL_LEDGE.get() : 0) + wider);
-                        final double vaultH = Math.max(TUNNEL_WAIST + 2.0, vaultH0 + PORTAL_FLARE * flare + MOUTH_HIGH * mouthFlare);
+                        final Vault vaultHere = tunnel ? vaultAt(mountainPath, data, chanW, Config.MOUNTAIN_TUNNEL_LEDGE.get(),
+                                x, z, groundBefore) : null;
+                        final Mouth mouth = vaultHere != null ? vaultHere.mouth : null;
+                        final double vaultR = vaultHere != null ? vaultHere.r : chanW + 1.0;
+                        final double vaultH = vaultHere != null ? vaultHere.h : TUNNEL_WAIST + 2.0;
+                        result.rock(data.distance - (tunnel ? vaultR : chanW), data.y, tunnel ? vaultH : 0.0);
                         if (tunnel) {
                             leanTop = Math.min(leanTop,
                                     tunnelLean(result, mountainPath, data, mouth, vaultR, vaultH, x, z, groundBefore));
@@ -7227,6 +7656,8 @@ public class HydrologyManager {
                             reach = Math.max(reach, gorgeShoreEnd + (groundBefore - data.y - gorgeFoot + GORGE_RIM_ROUND)
                                     / gorgeRise + 1.0);
                         }
+
+                        if (data.y > originalY && !tunnel && ravine == null && fed == null && !atRim) reach = leveeReach(data, originalY, chanW, reach);
 
                         if (data.beyondEnd && (data.distance >= chanW || channelBowl(data, chanW) == 0)
                                 && data.distance < chanW + Math.max(reach, RAVINE_NEAR)
@@ -7394,9 +7825,7 @@ public class HydrologyManager {
                             } else if (tunnel) {
                                 if (data.distance >= vaultR) continue;
                                 final int roofY = vaultOver(result, mountainPath, data, mouth, vaultR, vaultH, groundBefore, x, z);
-                                final double s = (data.distance - chanW) / (vaultR - chanW);
-                                final int floorY = data.y + (int) Math.round(
-                                        TUNNEL_WAIST * (1.0 - Math.cos(s * Math.PI / 2.0)));
+                                final int floorY = data.y + ledgeRise((data.distance - chanW) / (vaultR - chanW));
 
                                 if (floorY >= roofY || floorY >= groundBefore) continue;
                                 if (result.targetY >= originalY || floorY < result.targetY) {
@@ -7483,7 +7912,7 @@ public class HydrologyManager {
                                                 data.y + Math.min(ISLE_TOP, (int) Math.floor(0.5 + dOut * ISLE_RISE)));
                                         if (dOut < ISLE_BAR) result.pointBar = true;
                                     } else if (needsBerm) {
-                                        finalTargetY = levee(data, originalY, chanW, dOut, bankWidth, extraReach, wallNoise);
+                                        finalTargetY = levee(mountainPath, data, originalY, chanW, dOut, bankWidth, extraReach, wallNoise);
                                     } else {
                                         finalTargetY = cutBank(mountainPath, data, x, z, originalY, groundBefore, seaLevel, columnLake,
                                                 ravine == null && fed == null && !atRim, gorge, dOut, bankWidth, extraReach, outerReach,
@@ -7545,9 +7974,6 @@ public class HydrologyManager {
                                     result.bankOver = Math.min(result.bankOver, finalTargetY);
                                     result.cavernRoofY = skyY;
                                 }
-
-                                result.sealFloorY = Math.min(result.sealFloorY,
-                                        originalY - sealDepth(dOut, chanW) + sealJitter(x, z));
                             }
                         }
                     }
@@ -7561,7 +7987,7 @@ public class HydrologyManager {
                 com.mojang.logging.LogUtils.getLogger().info("[labRavine] {} {} side {} hold {} rim {} groundBefore {} top {} target {}", x, z, ravineSide,
                         ravineHold, riverRim, groundBefore, top, result.targetY);
             }
-            if (top < groundBefore) {
+            if (top < groundBefore && (result.lowRoof == Integer.MIN_VALUE || top < result.lowRoof + TUNNEL_UNDER_CRUST)) {
                 if (result.targetY >= originalY || top < result.targetY) result.targetY = top;
                 result.modifies = true;
                 result.cavernRoofY = skyY;
@@ -7671,11 +8097,12 @@ public class HydrologyManager {
             result.cavernRoofY += JUNCTION_CHAMBER;
         }
         if (leanTop != Integer.MAX_VALUE) leanTop = Math.max(Math.max(leanTop, leanFloor), heldFor);
+        if (lowlandBank && vaultPaths > 0) result.bankOver = Math.min(result.bankOver, lowlandTargetY);
         result.bankOver = Math.max(result.bankOver, heldFor);
         return settle(result, x, z, originalY, seaLevel, generator, level, randomState, carveStart, foundLake, dugShore, columnLake,
                 hollowLake, hollow, columnIsLakeWater, columnInShore, under, groundBefore, lowlandTargetY, isMountainWater, ravineWater,
                 mountainTargetY, mountainWaterLevel, mountainWetLevel, mountainAnyLevel, mountainLakeBedY, vaultPaths, vaultLevel,
-                leanTop, riverEdgeY, riverEdgeGap);
+                leanTop, riverEdgeY, riverEdgeGap).rockOf(result);
     }
 
     private static RiverCarving settle(RiverCarving result, double x, double z, int originalY, int seaLevel,
@@ -7687,19 +8114,22 @@ public class HydrologyManager {
             boolean isMountainWater, boolean ravineWater, int mountainTargetY, int mountainWaterLevel, int mountainWetLevel,
             int mountainAnyLevel, int mountainLakeBedY, int vaultPaths, int vaultLevel, int leanTop, int riverEdgeY,
             double riverEdgeGap) {
-        boolean leans = leanTop != Integer.MAX_VALUE && !result.isMainRiverWater && !result.oxbow && !ravineWater
-                && !columnIsLakeWater && !(columnLake != null && columnLake.covers(x, z)) && under == null;
-        if (vaultPaths > 0 && under == null && !ravineWater && !columnIsLakeWater
+        final boolean low = result.overGround != Integer.MIN_VALUE;
+        if (low) leanTop = Math.min(leanTop, result.overGround);
+
+        boolean leans = leanTop != Integer.MAX_VALUE && (low || !result.isMainRiverWater) && !result.oxbow && !ravineWater
+                && !columnIsLakeWater && !(columnLake != null && columnLake.covers(x, z)) && (under == null || vaultPaths == 0);
+        if (vaultPaths > 0 && (under == null || result.bankOver >= groundBefore - 1) && !ravineWater && !columnIsLakeWater
                 && !(columnLake != null && columnLake.covers(x, z)) && vaultKept(result)) {
             leanTop = Math.min(leanTop, Math.min(result.bankOver, groundBefore));
             leans = true;
-            result.cavernRoofY = result.vaultArch;
-            if (!isMountainWater) result.targetY = result.vaultFloor;
+            result.cavernRoofY = Math.max(result.vaultArch, result.lowRoof);
+            if (!isMountainWater) result.targetY = Math.min(result.vaultFloor, result.lowFloor);
         }
 
-        final boolean leanOver = leans && vaultPaths > 0 && result.cavernRoofY < groundBefore
+        final boolean leanOver = leans && (vaultPaths > 0 || low) && result.cavernRoofY < groundBefore
                 && result.cavernRoofY > (isMountainWater ? Math.min(mountainTargetY, result.targetY) : result.targetY);
-        if (leans && vaultPaths == 0 && !isMountainWater && leanTop < groundBefore && leanTop < result.targetY) {
+        if (leans && !leanOver && vaultPaths == 0 && !isMountainWater && leanTop < groundBefore && leanTop < result.targetY) {
             result.targetY = leanTop;
             result.modifies = true;
             result.isWatershed = true;
@@ -7774,16 +8204,26 @@ public class HydrologyManager {
                 riverEdgeY, riverEdgeGap);
 
         if (under != null) {
-            final int crustFoot = Math.min(result.targetY, originalY) - TUNNEL_UNDER_CRUST;
+            final int crustFoot = Math.min(result.targetY, originalY)
+                    - (under.lipThick < MOUTH_LIP ? MOUTH_LIP_LEAST : TUNNEL_UNDER_CRUST);
+
+            final int least = under.waterLevel + (under.overGround != Integer.MIN_VALUE ? TUNNEL_LEAST_CLEAR : 0);
             if (!result.modifies) {
                 result = under;
-            } else if (crustFoot > under.waterLevel) {
+            } else if (crustFoot > least && !(result.vaultEnds && vaultPaths > 0)
+                    && !(vaultPaths == 0 && wayInOpen(under, Math.min(result.targetY, originalY)))) {
                 result.underBed = under.targetY;
                 result.underWater = under.waterLevel;
                 result.underRoof = Math.min(under.cavernRoofY, crustFoot);
                 result.underWall = under.distanceFromCenter >= under.channelWidth + 2.0;
+                if (result.low != null) result.vault = under;
             } else {
+                final boolean open = vaultPaths == 0 && !isMountainWater && result.cavernRoofY >= skyY;
                 result = carve(x, z, originalY, seaLevel, generator, level, randomState, true, false);
+                if (open && result.overGround != Integer.MIN_VALUE) {
+                    result.cavernRoofY = skyY;
+                    result.dressCut = result.gorgeSteep = !result.isMainRiverWater;
+                }
             }
         } else if (leanOver) {
             final boolean lip = result.lipThick < MOUTH_LIP;
@@ -7831,21 +8271,43 @@ public class HydrologyManager {
         return result;
     }
 
-    private static int levee(WatershedPath.RiverNodeData data, int originalY, double chanW, double dOut, double bankWidth,
+    private static boolean wayInOpen(RiverCarving under, int ground) {
+        if (under.wayIn <= 0.0 || ground >= under.overGround) return false;
+        final double shell = under.waterLevel + TUNNEL_LEAST_CLEAR + TUNNEL_UNDER_CRUST;
+        return ground < Mth.lerp(under.wayIn, shell, Math.max(shell, under.cavernRoofY + 0.5 * MOUTH_LIP));
+    }
+
+    private static double leveeFlat(double chanW) {
+        return Math.max(LEVEE_SHOULDER, chanW * 2.0 / 3.0);
+    }
+
+    private static double leveeReach(WatershedPath.RiverNodeData data, int originalY, double chanW, double reach) {
+        final int below = data.y - originalY;
+        return below >= LEVEE_HIGH || data.bankFloor != Integer.MIN_VALUE ? reach
+                : Math.max(reach, 1.0 + leveeFlat(chanW) + leveeRun(below, chanW, bankMeet(chanW)));
+    }
+
+    private static double leveeRun(int below, double chanW, double bankWidth) {
+        final double common = Math.max(2.0, bankWidth - 1.0 - leveeFlat(chanW));
+        if (below <= LEVEE_LOW) return Math.max(common, LEVEE_RUN * below);
+        return Mth.lerp((double) (below - LEVEE_LOW) / (LEVEE_HIGH - LEVEE_LOW), Math.max(common, LEVEE_RUN * LEVEE_LOW), common);
+    }
+
+    private static int levee(WatershedPath path, WatershedPath.RiverNodeData data, int originalY, double chanW, double dOut, double bankWidth,
             double extraReach, double wallNoise) {
         final double dEff = dOut - 1.0;
         final int below = data.y - originalY;
         final int fall = Mth.clamp((int) Math.floor(ChannelForm.leveeFall(
                 dEff, below, bankWidth - 1.0, LEVEE_TALUS) + wallNoise), 0, Math.max(0, below));
 
-        int bermTop = data.y + 1 - fall;
-        if (dOut < 1.0) {
-            bermTop = data.y;
-        } else if (dEff <= Math.max(LEVEE_CREST, chanW * 2.0 / 3.0)) {
-            bermTop = Math.max(bermTop, data.y + 1);
-        } else if (dEff <= LEVEE_SHOULDER) {
-            bermTop = Math.max(bermTop, data.y);
+        final double flat = leveeFlat(chanW);
+        final int over = dOut >= 1.0 && dEff <= LEVEE_SHOULDER && path.levelUpFrom(data.along, RIM_SHOULDER_SPREAD) > data.y ? 1 : 0;
+        if (below < LEVEE_HIGH && data.bankFloor == Integer.MIN_VALUE) {
+            final double t = below <= 0 ? 0.0 : Mth.clamp((dEff - flat) / leveeRun(below, chanW, bankWidth), 0.0, 1.0);
+            return Math.max(originalY, data.y + over - (int) Math.floor(below * t + 0.5 + (t < 1.0 ? wallNoise : 0.0)));
         }
+        int bermTop = Math.min(data.y, data.y + 1 - fall);
+        if (dEff <= flat) bermTop = data.y + over;
 
         if (data.bankFloor != Integer.MIN_VALUE) {
             bermTop = Math.max(bermTop, data.bankFloor - (int) Math.floor(Math.max(0.0, dEff) * LEVEE_TALUS));
@@ -8003,12 +8465,13 @@ public class HydrologyManager {
                             hollow, x, z, originalY, generator, randomState)
                     && !isMountainWater
                     && (!result.modifies || result.targetY >= originalY)) {
+                final int lip = lipTop(lakeHere, x, z, originalY, riverEdgeGap, generator, randomState);
                 LakeHollows.counted(hollow, columnLake == null || originalY < lakeWaterY - LAKE_SHORE_LIP);
                 result.modifies = true;
                 result.isWatershed = true;
                 result.isWatershedWall = true;
-                result.targetY = Math.max(result.targetY, lakeWaterY);
-                result.wallTopY = Math.max(result.wallTopY, lakeWaterY);
+                result.targetY = Math.max(result.targetY, lip);
+                result.wallTopY = Math.max(result.wallTopY, lip);
                 result.skinLevel = Math.max(result.skinLevel, lakeWaterY);
                 result.cavernRoofY = skyY;
             } else if (originalY > lakeWaterY && !isMountainWater
@@ -8072,6 +8535,10 @@ public class HydrologyManager {
         if (lake != null && lake.inside(cx, cz) && y <= lake.waterY + RIVER_WATER_OVER && lake.waterY - y <= RIVER_WATER_DEPTH
                 && laysLake(lake, WORLD_SEA_LEVEL)) return RIVER_WATER;
         return RiverHeadLakes.knownWater(cx, y, cz, seaLevel, RIVER_WATER_DEPTH, RIVER_WATER_OVER);
+    }
+
+    public static boolean riversKnownAt(int x, int z) {
+        return MainRivers.builtAround(x + 0.5, z + 0.5) && watershedBuiltAround(x + 0.5, z + 0.5);
     }
 
     public static final int RIVER_WATER = 1, NOT_RIVER_WATER = 0, RIVER_WATER_UNKNOWN = -1;
@@ -8142,11 +8609,15 @@ public class HydrologyManager {
     }
 
     public static boolean inLowlandWater(double x, double z) {
+        return inLowlandWater(x, z, 0.0);
+    }
+
+    public static boolean inLowlandWater(double x, double z, double beyond) {
         final double[] on = new double[2];
         for (com.AdamNew.dynamicwaters.river.RiverGraphEdge edge : MainRivers.riversAt(x, z)) {
             final double d = Math.sqrt(edge.fractal().nearestPoint(x, z, on));
             final double r = flowWaterRadius(edge, on[0], on[1]);
-            if (d < r) return true;
+            if (d < r + beyond) return true;
         }
         return false;
     }
@@ -8188,6 +8659,34 @@ public class HydrologyManager {
 
     private static final double FALL_OPEN = 6.0;
 
+    public static boolean nearLowlandFall(int x, int y, int z) {
+        if (!Config.dynamicNormalRivers()) return false;
+        final double cx = x + 0.5, cz = z + 0.5;
+        final int seaLevel = getSeaLevel();
+        double open = Double.NaN;
+        for (com.AdamNew.dynamicwaters.river.RiverGraphEdge edge : MainRivers.riversAt(cx, cz)) {
+            final float[] s = edge.steps();
+            if (s == null) continue;
+            double radius = -1.0;
+            for (int k = 0; k + com.AdamNew.dynamicwaters.river.RiverGraphEdge.STEP_FLOATS <= s.length;
+                    k += com.AdamNew.dynamicwaters.river.RiverGraphEdge.STEP_FLOATS) {
+                final int below = seaLevel - 1 + Math.round(s[k + 3]), above = below + Math.round(s[k + 2]);
+                if (y < below - 1 || y > above + 1) continue;
+                final double dx = cx - s[k], dz = cz - s[k + 1];
+                if (radius < 0.0) radius = waterRadiusAt(edge, cx, cz) + STEP_POOL_WIDEN;
+                final double along = dx * s[k + 4] + dz * s[k + 5], across = dx * s[k + 5] - dz * s[k + 4];
+                if (Math.abs(across) > radius) continue;
+                if (Double.isNaN(open)) {
+                    open = FALL_OPEN + (RIVER_BED_NOISE == null ? 0.0 : FALL_OPEN_WANDER * RIVER_BED_NOISE.getValue(cx * 0.15, cz * 0.15));
+                }
+                if (along >= -open && along <= open + Math.min(FALL_OPEN_POOL, s[k + 2] * 0.5)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static final double FALL_OPEN_POOL = 8.0, FALL_OPEN_WANDER = 2.0;
+
     public static boolean nearMountainFall(int x, int y, int z) {
         final double cx = x + 0.5, cz = z + 0.5;
         if (ravineFlow(cx, y, cz) != null) return true;
@@ -8225,6 +8724,16 @@ public class HydrologyManager {
 
     public static net.minecraft.world.phys.Vec3 getRiverFlow(double x, int y, double z,
             net.minecraft.world.level.Level level) {
+        return riverFlow(x, y, z, level, true);
+    }
+
+    public static net.minecraft.world.phys.Vec3 steadyRiverFlow(double x, int y, double z,
+            net.minecraft.world.level.Level level) {
+        return riverFlow(x, y, z, level, false);
+    }
+
+    private static net.minecraft.world.phys.Vec3 riverFlow(double x, int y, double z,
+            net.minecraft.world.level.Level level, boolean wobbling) {
         if (level != null) {
             net.minecraft.core.BlockPos scanPos = new net.minecraft.core.BlockPos((int) x, y + 1, (int) z);
             for (int i = 0; i < 16; i++) {
@@ -8250,7 +8759,50 @@ public class HydrologyManager {
 
         if (!riversIn(level)) return net.minecraft.world.phys.Vec3.ZERO;
 
-        return wobble(level, x, z, LivingCurrent.apply(level, x, y, z, plannedRiverFlow(x, y, z, level)));
+        final net.minecraft.world.phys.Vec3 flow = LivingCurrent.apply(level, x, y, z,
+                level instanceof net.minecraft.server.level.ServerLevel server && !SEEING.get()[0]
+                        ? keptRiverFlow(x, y, z, server) : plannedRiverFlow(x, y, z, level));
+        return wobbling ? wobble(level, x, z, flow) : flow;
+    }
+
+    private static final class KeptFlows {
+        static final int SIZE = 1 << 12;
+        final long[] blocks = new long[SIZE], since = new long[SIZE];
+        final net.minecraft.world.phys.Vec3[] flows = new net.minecraft.world.phys.Vec3[SIZE];
+        long generation = -1;
+        int clears = -1;
+    }
+
+    private static final ThreadLocal<KeptFlows> KEPT_FLOWS = ThreadLocal.withInitial(KeptFlows::new);
+    private static final long KEPT_FLOW_TICKS = 40L;
+
+    private static net.minecraft.world.phys.Vec3 keptRiverFlow(double x, int y, double z,
+            net.minecraft.server.level.ServerLevel level) {
+        final KeptFlows kept = KEPT_FLOWS.get();
+        final long generation = regionGeneration();
+        final int clears = MainRivers.clears();
+        if (kept.generation != generation || kept.clears != clears) {
+            java.util.Arrays.fill(kept.flows, null);
+            kept.generation = generation;
+            kept.clears = clears;
+        }
+        final int bx = Mth.floor(x), bz = Mth.floor(z);
+        final long block = net.minecraft.core.BlockPos.asLong(bx, y, bz), now = level.getGameTime();
+        final int slot = (int) it.unimi.dsi.fastutil.HashCommon.mix(block) & (KeptFlows.SIZE - 1);
+        final net.minecraft.world.phys.Vec3 known = kept.flows[slot];
+        if (known != null && kept.blocks[slot] == block && now - kept.since[slot] >= 0L
+                && now - kept.since[slot] < KEPT_FLOW_TICKS) return known;
+        final net.minecraft.world.phys.Vec3 flow = plannedRiverFlow(bx, y, bz, level);
+        kept.blocks[slot] = block;
+        kept.since[slot] = now;
+        kept.flows[slot] = flow;
+        return flow;
+    }
+
+    private static final int CURRENT_DEEPEST = 40;
+
+    public static boolean mayRunAt(net.minecraft.world.level.Level level, int y) {
+        return y >= WORLD_SEA_LEVEL - CURRENT_DEEPEST && riversIn(level);
     }
 
     private static final double CURRENT_MIDDLE = 1.3;
@@ -8424,7 +8976,7 @@ public class HydrologyManager {
         return flow;
     }
 
-    private static double smooth01(double t) {
+    static double smooth01(double t) {
         final double c = Mth.clamp(t, 0.0, 1.0);
         return c * c * (3.0 - 2.0 * c);
     }
@@ -8842,7 +9394,8 @@ public class HydrologyManager {
                         * (outside > 0.0 ? 1.0 - smooth01(outside / WATER_EDGE_REACH) : 1.0);
 
                 if (RIVER_BED_NOISE != null && !edge.delta()) {
-                    final double slack = com.AdamNew.dynamicwaters.shore.RiverBeach.raggedCurrent(x, z, outside + 1.0);
+                    final double slack = com.AdamNew.dynamicwaters.shore.RiverBeach.raggedCurrent(x, z, outside + 1.0,
+                            waterRadius);
                     if (slack <= 0.0) return net.minecraft.world.phys.Vec3.ZERO;
                     share *= slack;
                 }

@@ -5,7 +5,7 @@ public final class Gfx {
     }
 
     public static void above(net.minecraft.client.gui.GuiGraphics graphics, Runnable draw) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*graphics.nextStratum();
         draw.run();
         *///?} else {
@@ -16,54 +16,54 @@ public final class Gfx {
         //?}
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*    public static int opaque(int color) {
         return (color & 0xFC000000) == 0 ? color | 0xFF000000 : color;
     }
 
-    public static void text(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.gui.Font font,
+    public static void text(net.minecraft.client.gui.GuiGraphics out, net.minecraft.client.gui.Font font,
             String text, int x, int y, int color) {
-        g.text(font, text, x, y, opaque(color), true);
+        out.drawString(font, text, x, y, opaque(color), true);
     }
 
-    public static void text(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.gui.Font font,
+    public static void text(net.minecraft.client.gui.GuiGraphics out, net.minecraft.client.gui.Font font,
             String text, int x, int y, int color, boolean shadow) {
-        g.text(font, text, x, y, opaque(color), shadow);
+        out.drawString(font, text, x, y, opaque(color), shadow);
     }
 
-    public static void text(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.gui.Font font,
+    public static void text(net.minecraft.client.gui.GuiGraphics out, net.minecraft.client.gui.Font font,
             net.minecraft.network.chat.Component text, int x, int y, int color) {
-        g.text(font, text, x, y, opaque(color), true);
+        out.drawString(font, text, x, y, opaque(color), true);
     }
 
-    public static void text(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.gui.Font font,
+    public static void text(net.minecraft.client.gui.GuiGraphics out, net.minecraft.client.gui.Font font,
             net.minecraft.network.chat.Component text, int x, int y, int color, boolean shadow) {
-        g.text(font, text, x, y, opaque(color), shadow);
+        out.drawString(font, text, x, y, opaque(color), shadow);
     }
 
-    public static void text(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.gui.Font font,
+    public static void text(net.minecraft.client.gui.GuiGraphics out, net.minecraft.client.gui.Font font,
             net.minecraft.util.FormattedCharSequence text, int x, int y, int color) {
-        g.text(font, text, x, y, opaque(color), true);
+        out.drawString(font, text, x, y, opaque(color), true);
     }
 
-    public static void text(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.gui.Font font,
+    public static void text(net.minecraft.client.gui.GuiGraphics out, net.minecraft.client.gui.Font font,
             net.minecraft.util.FormattedCharSequence text, int x, int y, int color, boolean shadow) {
-        g.text(font, text, x, y, opaque(color), shadow);
+        out.drawString(font, text, x, y, opaque(color), shadow);
     }
 
-    public static void centeredText(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.gui.Font font,
+    public static void centeredText(net.minecraft.client.gui.GuiGraphics out, net.minecraft.client.gui.Font font,
             String text, int x, int y, int color) {
-        g.centeredText(font, text, x, y, opaque(color));
+        out.drawCenteredString(font, text, x, y, opaque(color));
     }
 
-    public static void centeredText(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.gui.Font font,
+    public static void centeredText(net.minecraft.client.gui.GuiGraphics out, net.minecraft.client.gui.Font font,
             net.minecraft.network.chat.Component text, int x, int y, int color) {
-        g.centeredText(font, text, x, y, opaque(color));
+        out.drawCenteredString(font, text, x, y, opaque(color));
     }
 
-    public static void centeredText(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.gui.Font font,
+    public static void centeredText(net.minecraft.client.gui.GuiGraphics out, net.minecraft.client.gui.Font font,
             net.minecraft.util.FormattedCharSequence text, int x, int y, int color) {
-        g.centeredText(font, text, x, y, opaque(color));
+        out.drawCenteredString(font, text, x, y, opaque(color));
     }
     *///?}
 }

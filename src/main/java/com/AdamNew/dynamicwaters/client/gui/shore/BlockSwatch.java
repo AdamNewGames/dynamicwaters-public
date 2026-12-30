@@ -5,6 +5,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 //? if <26 {
 import net.minecraft.client.renderer.block.model.BakedQuad;
+//?}
+//? if <1.21.11 {
 import net.minecraft.client.resources.model.BakedModel;
 //?}
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -83,7 +85,7 @@ final class BlockSwatch {
             return;
         }
         for (Face f : faces) {
-            //? if >=26 {
+            //? if >=1.21.11 {
             /*g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, f.sprite(), x, y, size, size,
                     f.tint() == -1 ? 0xFFFFFFFF : 0xFF000000 | f.tint());
             *///?} else {
@@ -129,6 +131,13 @@ final class BlockSwatch {
                     if (out.size() >= 3) break;
                 }
                 if (out.isEmpty()) out.add(new Face(model.particleMaterial().sprite(), -1));
+                *///?} else if >=1.21.11 {
+                /*                final net.minecraft.client.renderer.block.model.BlockStateModel model = mc.getBlockRenderer().getBlockModel(state);
+                final List<net.minecraft.client.renderer.block.model.BlockModelPart> parts = new ArrayList<>();
+                model.collectParts(RandomSource.create(42L), parts);
+                final List<BakedQuad> quads = new ArrayList<>();
+                for (var part : parts) quads.addAll(part.getQuads(Direction.NORTH));
+                if (quads.isEmpty()) for (var part : parts) quads.addAll(part.getQuads(null));
                 *///?} else if neoforge {
                 final BakedModel model = mc.getBlockRenderer().getBlockModel(state);
                 final net.neoforged.neoforge.client.model.data.ModelData data = net.neoforged.neoforge.client.model.data.ModelData.EMPTY;
@@ -153,10 +162,12 @@ final class BlockSwatch {
                     if (out.size() >= 3) break;
                 }
                 //?}
-                //? if neoforge && <26 {
+                //? if neoforge && <1.21.11 {
                 if (out.isEmpty()) out.add(new Face(model.getParticleIcon(data), -1));
-                //?} else if <26 {
+                //?} else if <1.21.11 {
                 /*if (out.isEmpty()) out.add(new Face(model.getParticleIcon(), -1));
+                *///?} else if <26 {
+                /*if (out.isEmpty()) out.add(new Face(model.particleIcon(), -1));
                 *///?}
             } catch (Throwable t) {
                 out.clear();

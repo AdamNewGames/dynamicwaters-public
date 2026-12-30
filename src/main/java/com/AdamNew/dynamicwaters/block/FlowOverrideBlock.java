@@ -68,7 +68,7 @@ public class FlowOverrideBlock extends AirBlock {
     }
 
     @Override
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*protected BlockState updateShape(BlockState stateHere, net.minecraft.world.level.LevelReader level,
             net.minecraft.world.level.ScheduledTickAccess ticks, BlockPos here, Direction direction, BlockPos neighborPos,
             BlockState neighborState, net.minecraft.util.RandomSource random) {

@@ -3,9 +3,9 @@ package com.AdamNew.dynamicwaters.client.gui;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 
 public abstract class DWEntry<E extends DWEntry<E>> extends ObjectSelectionList.Entry<E> {
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*@Override
-    public final void extractContent(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, boolean hovering,
+    public final void renderContent(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, boolean hovering,
             float partialTick) {
         render(graphics, 0, getContentY(), getContentX(), getContentWidth(), getContentHeight(), mouseX, mouseY, hovering,
                 partialTick);

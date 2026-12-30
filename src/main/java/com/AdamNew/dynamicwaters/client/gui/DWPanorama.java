@@ -4,7 +4,7 @@ public final class DWPanorama {
     private DWPanorama() {
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*private static net.minecraft.client.renderer.CubeMap cube;
     private static boolean wanted;
 
@@ -28,7 +28,11 @@ public final class DWPanorama {
 
     public static void extract(net.minecraft.client.gui.GuiGraphics graphics, int width, int height) {
         want();
+        //? if >=26 {
         net.minecraft.client.Minecraft.getInstance().gameRenderer.panorama().extractRenderState(graphics, width, height);
+        //?} else {
+        net.minecraft.client.Minecraft.getInstance().gameRenderer.getPanorama().render(graphics, width, height, true);
+        //?}
     }
     *///?}
 }

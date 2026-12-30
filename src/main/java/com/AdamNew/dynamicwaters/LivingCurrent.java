@@ -44,6 +44,8 @@ public final class LivingCurrent {
 
     private static final int ROOF = 12;
 
+    private static final int FOLLOW_UP = 2;
+
     private static final int MOST_DEPTH = 8;
 
     private static final int REACH_DOWN = 16;
@@ -479,6 +481,7 @@ public final class LivingCurrent {
         final short[] topNow = new short[w * h];
         final float[] planX = new float[w * h], planZ = new float[w * h];
         final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        final int[] river = follow(level, at, group, was, x0, z0, w, h, true);
         for (int j = 0; j < h; j++) {
             for (int i = 0; i < w; i++) {
                 final int x = x0 + i, z = z0 + j, c = i + j * w;
@@ -486,11 +489,14 @@ public final class LivingCurrent {
                 final int standing = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
                 final int from = Math.min(yRef + LOOK_FAR, Math.max(yRef + LOOK_UP, standing));
 
-                final int topWas = waterTop(level, at, x, z, from, yRef - LOOK_FAR, was, true);
+                int topWas = waterTop(level, at, x, z, from, yRef - LOOK_FAR, was, true);
+                final boolean tunnel = river[c] != Integer.MIN_VALUE && river[c] != topWas
+                        && (topWas < river[c] || rockBetween(level, at, x, z, river[c], topWas, was));
+                if (tunnel) topWas = river[c];
                 depthWas[c] = depthAt(level, at, x, topWas, z, was, true);
 
                 final int floor = topWas != Integer.MIN_VALUE ? topWas : yRef - 4;
-                final int top = waterTop(level, at, x, z, Math.max(from, topWas), floor, was, false);
+                final int top = waterTop(level, at, x, z, tunnel ? topWas + LOOK_UP : Math.max(from, topWas), floor, was, false);
                 depthNow[c] = depthAt(level, at, x, top, z, was, false);
                 topNow[c] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, top));
 
@@ -501,7 +507,78 @@ public final class LivingCurrent {
                 }
             }
         }
+
+        final int[] dug = follow(level, at, group, was, x0, z0, w, h, false);
+        for (int c = 0; c < w * h; c++) {
+            if (depthNow[c] > 0 || depthWas[c] > 0 || dug[c] == Integer.MIN_VALUE) continue;
+            depthNow[c] = depthAt(level, at, x0 + c % w, dug[c], z0 + c / w, was, false);
+            topNow[c] = (short) dug[c];
+        }
         return new Snapshot(group, x0, z0, w, h, depthNow, depthWas, topNow, planX, planZ);
+    }
+
+    private static boolean rockBetween(ServerLevel level, BlockPos.MutableBlockPos at, int x, int z, int low, int high,
+            Long2ByteOpenHashMap was) {
+        for (int y = low + 1; y < high; y++) {
+            if (kindAt(level, at.set(x, y, z), was, true) == SOLID) return true;
+        }
+        return false;
+    }
+
+    private static int[] follow(ServerLevel level, BlockPos.MutableBlockPos at, LongOpenHashSet group, Long2ByteOpenHashMap was,
+            int x0, int z0, int w, int h, boolean before) {
+        final int[] top = new int[w * h];
+        java.util.Arrays.fill(top, Integer.MIN_VALUE);
+        final it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue open = new it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue();
+        for (long key : was.keySet()) {
+            final int bx = BlockPos.getX(key), by = BlockPos.getY(key), bz = BlockPos.getZ(key);
+            if (!group.contains(ChunkPos.asLong(bx >> 4, bz >> 4))) continue;
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    final int i = bx + dx - x0, j = bz + dz - z0, c = i + j * w;
+                    if (i < 0 || j < 0 || i >= w || j >= h || top[c] != Integer.MIN_VALUE) continue;
+                    if (kindAt(level, at.set(bx + dx, by, bz + dz), was, before) != WATER) continue;
+                    top[c] = surface(level, at, bx + dx, by, bz + dz, was, before);
+                    open.enqueue(c);
+                }
+            }
+        }
+        while (!open.isEmpty()) {
+            final int c = open.dequeueInt(), i = c % w, j = c / w;
+            for (int d = 0; d < 4; d++) {
+                final int ni = i + SIDE_I[d], nj = j + SIDE_J[d], nc = ni + nj * w;
+                if (ni < 0 || nj < 0 || ni >= w || nj >= h || top[nc] != Integer.MIN_VALUE) continue;
+                final int found = beside(level, at, x0 + ni, top[c], z0 + nj, was, before);
+                if (found == Integer.MIN_VALUE) continue;
+                top[nc] = found;
+                open.enqueue(nc);
+            }
+        }
+        return top;
+    }
+
+    private static int beside(ServerLevel level, BlockPos.MutableBlockPos at, int x, int y, int z, Long2ByteOpenHashMap was,
+            boolean before) {
+        byte k = kindAt(level, at.set(x, y, z), was, before);
+        if (k == WATER) return surface(level, at, x, y, z, was, before);
+        if (k == SOLID) {
+            for (int up = 1; up <= FOLLOW_UP; up++) {
+                if (kindAt(level, at.set(x, y + up, z), was, before) == WATER) return surface(level, at, x, y + up, z, was, before);
+            }
+            return Integer.MIN_VALUE;
+        }
+        for (int down = 1; down <= LOOK_FAR && k == OPEN; down++) {
+            k = kindAt(level, at.set(x, y - down, z), was, before);
+            if (k == WATER) return y - down;
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    private static int surface(ServerLevel level, BlockPos.MutableBlockPos at, int x, int y, int z, Long2ByteOpenHashMap was,
+            boolean before) {
+        int top = y;
+        while (top < y + LOOK_FAR && kindAt(level, at.set(x, top + 1, z), was, before) == WATER) top++;
+        return top;
     }
 
     private static int waterTop(ServerLevel level, BlockPos.MutableBlockPos at, int x, int z, int from, int lowest,
@@ -776,15 +853,19 @@ public final class LivingCurrent {
         return 0.0;
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*    private static final net.minecraft.world.level.saveddata.SavedDataType<Data> TYPE =
             new net.minecraft.world.level.saveddata.SavedDataType<>(
+                    //? if >=26 {
                     net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dynamicwaters", DATA_NAME), Data::new,
+                    //?} else {
+                    DATA_NAME, Data::new,
+                    //?}
                     CompoundTag.CODEC.xmap(Data::load, d -> d.save(new CompoundTag())), null);
     *///?}
 
     private static Data data(ServerLevel level) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*return level.getDataStorage().computeIfAbsent(TYPE);
         *///?} else if >=1.20.5 {
         return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), DATA_NAME);
@@ -796,7 +877,7 @@ public final class LivingCurrent {
     public static final class Data extends SavedData {
         final Long2ObjectOpenHashMap<Long2ByteOpenHashMap> changes = new Long2ObjectOpenHashMap<>();
 
-        //? if >=1.20.5 && <26 {
+        //? if >=1.20.5 && <1.21.11 {
         static Data load(CompoundTag tag, HolderLookup.Provider registries) {
         //?} else {
         /*static Data load(CompoundTag tag) {
@@ -815,10 +896,10 @@ public final class LivingCurrent {
             return data;
         }
 
-        //? if >=1.20.5 && <26 {
+        //? if >=1.20.5 && <1.21.11 {
         @Override
         public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        //?} else if >=26 {
+        //?} else if >=1.21.11 {
         /*public CompoundTag save(CompoundTag tag) {
         *///?} else {
         /*@Override

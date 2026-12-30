@@ -264,6 +264,7 @@ public final class RiverHeadLakes {
         final boolean beaches = Config.RIVER_BEACHES.get();
 
         final boolean nearer = best < result.waterEdge;
+        result.rock(best, water, 0.0);
         if (best < 0.0) {
             final int bed = water - Math.max(1, (int) Math.round(deep));
             result.modifies = true;
@@ -335,6 +336,50 @@ public final class RiverHeadLakes {
             best = Math.min(best, l.outside(x, z));
         }
         return best;
+    }
+
+    static final double RIM_FLAT = 2.0;
+
+    static int rimHold(double x, double z, int seaLevel, ChunkGenerator generator, RandomState randomState) {
+        if (!HydrologyManager.headLakes()) return Integer.MIN_VALUE;
+        int hold = Integer.MIN_VALUE;
+        RiverGraphEdge last = null;
+        for (RiverGraphEdge edge : MainRivers.riversAt(x, z)) {
+            final RiverGraphEdge head = edge.headEdge();
+            if (head == null || head == last || head.delta() || head.headRaise() <= 0) continue;
+            last = head;
+            final double hx = x - head.source().x(), hz = z - head.source().y();
+            if (hx * hx + hz * hz > SEARCH * SEARCH) continue;
+            final HeadLake l = generator == null || randomState == null ? LAKES.get(head)
+                    : lakeOf(head, seaLevel + head.headRaise(), generator, randomState);
+            if (l == null || l == NONE) continue;
+            final double dx = x - l.cx, dz = z - l.cz;
+            if (dx * dx + dz * dz > l.reach * l.reach) continue;
+            final int water = seaLevel - 1 + head.headRaise();
+            hold = Math.max(hold, water + 1 - (int) Math.floor(Math.max(0.0, l.outside(x, z) - RIM_FLAT)));
+        }
+        return hold;
+    }
+
+    static final double PROTECT_OUT = 4.0;
+
+    public static int protectedWater(double x, double z, int seaLevel) {
+        if (!HydrologyManager.headLakes()) return Integer.MIN_VALUE;
+        int water = Integer.MIN_VALUE;
+        RiverGraphEdge last = null;
+        for (RiverGraphEdge edge : MainRivers.riversAt(x, z)) {
+            final RiverGraphEdge head = edge.headEdge();
+            if (head == null || head == last || head.delta()) continue;
+            last = head;
+            final double hx = x - head.source().x(), hz = z - head.source().y();
+            if (hx * hx + hz * hz > SEARCH * SEARCH) continue;
+            final HeadLake l = LAKES.get(head);
+            if (l == null || l == NONE) continue;
+            final double dx = x - l.cx, dz = z - l.cz;
+            if (dx * dx + dz * dz > l.reach * l.reach || l.outside(x, z) >= PROTECT_OUT) continue;
+            water = Math.max(water, seaLevel - 1 + head.headRaise());
+        }
+        return water;
     }
 
     static double current(double x, int y, double z) {

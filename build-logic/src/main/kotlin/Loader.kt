@@ -60,7 +60,7 @@ sealed class Loader(val id: String) {
 					"client" to listOf("${ctx.modGroup}.${ctx.modId}.platform.fabric.FabricClientEntrypoint"),
 					"modmenu" to listOf("${ctx.modGroup}.${ctx.modId}.platform.fabric.ModMenuIntegration")
 				),
-				mixins = listOf("${ctx.modId}.mixins.json", "${ctx.modId}.fabric.mixins.json"),
+				mixins = listOf("${ctx.modId}.mixins.json", "${ctx.modId}.compat.mixins.json", "${ctx.modId}.fabric.mixins.json"),
 				depends = ctx.extension.dependencies.required.associate { it.modid.get() to it.fabricLikeVersionRange.get() },
 				recommends = ctx.extension.dependencies.optional.associate { it.modid.get() to it.fabricLikeVersionRange.get() },
 				breaks = ctx.extension.dependencies.incompatible.associate { it.modid.get() to it.fabricLikeVersionRange.get() },
@@ -117,7 +117,7 @@ sealed class Loader(val id: String) {
 					)
 				),
 				dependencies = mapOf(ctx.modId to forgeDeps),
-				mixins = listOf(ForgeMixin("${ctx.modId}.mixins.json")),
+				mixins = listOf(ForgeMixin("${ctx.modId}.mixins.json"), ForgeMixin("${ctx.modId}.compat.mixins.json")),
 				accessTransformers = listOf(ForgeAccessTransformer("aw/${ctx.stonecutter.current.version}.cfg"))
 			)
 

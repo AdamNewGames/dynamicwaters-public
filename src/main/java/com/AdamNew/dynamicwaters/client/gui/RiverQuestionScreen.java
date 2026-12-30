@@ -19,7 +19,7 @@ import java.util.List;
 public final class RiverQuestionScreen extends DWScreen {
     private static final int TEX_W = 800, TEX_H = 450;
     private static final int LINE = 10, PAD = 8, GAP = 8, BUTTON_H = 20, BOX_MAX = 560, IMAGE_MIN = 40;
-    private static final int TUNNELS = 0, STYLE = 1, CURRENT = 2;
+    private static final int TUNNELS = 0, LOWLAND_TUNNELS = 1, STYLE = 2, CURRENT = 3;
 
     private record Answer(String key, ResourceLocation picture, boolean isDefault, String recommended) {
     }
@@ -33,8 +33,12 @@ public final class RiverQuestionScreen extends DWScreen {
 
     private static final List<Page> PAGES = List.of(
             new Page("tunnels",
-                    new Answer("tunnels.on", picture("tunnels_on"), false, null),
+                    new Answer("tunnels.on", picture("tunnels_on"), false, "tunnels.on.recommended"),
                     new Answer("tunnels.off", picture("tunnels_off"), true, "recommended"),
+                    "speed", "newChunks"),
+            new Page("lowlandTunnels",
+                    new Answer("lowlandTunnels.on", picture("lowland_tunnels_on"), false, "lowlandTunnels.on.recommended"),
+                    new Answer("lowlandTunnels.off", picture("lowland_tunnels_off"), true, "recommended"),
                     "speed", "newChunks"),
             new Page("style",
                     new Answer("style.realistic", picture("rivers_realistic"), true, "style.realistic.recommended"),
@@ -64,6 +68,7 @@ public final class RiverQuestionScreen extends DWScreen {
         super(Component.translatable("dynamicwaters.gui.riverQuestions.title").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         this.parent = parent;
         chosen[TUNNELS] = Config.MOUNTAIN_RIVER_TUNNELS.get() ? 0 : 1;
+        chosen[LOWLAND_TUNNELS] = Config.LOWLAND_RIVER_TUNNELS.get() != Config.RiverTunnels.OFF ? 0 : 1;
         chosen[STYLE] = Config.LOWLAND_RIVER_STYLE.get() == Config.LowlandRiverStyle.CLASSIC ? 1 : 0;
         chosen[CURRENT] = Config.REALISTIC_CURRENT.get() || Config.LIVING_CURRENT.get() ? 0 : 1;
         asked = chosen.clone();
@@ -161,6 +166,9 @@ public final class RiverQuestionScreen extends DWScreen {
 
     private void done() {
         ConfigWriter.set(Config.MOUNTAIN_RIVER_TUNNELS, chosen[TUNNELS] == 0);
+        if (chosen[LOWLAND_TUNNELS] != asked[LOWLAND_TUNNELS]) {
+            ConfigWriter.set(Config.LOWLAND_RIVER_TUNNELS, chosen[LOWLAND_TUNNELS] == 0 ? Config.RiverTunnels.NEW : Config.RiverTunnels.OFF);
+        }
         ConfigWriter.set(Config.LOWLAND_RIVER_STYLE, chosen[STYLE] == 1 ? Config.LowlandRiverStyle.CLASSIC : Config.LowlandRiverStyle.REALISTIC);
         if (chosen[CURRENT] != asked[CURRENT]) {
             ConfigWriter.set(Config.REALISTIC_CURRENT, chosen[CURRENT] == 0);
@@ -250,7 +258,7 @@ public final class RiverQuestionScreen extends DWScreen {
         graphics.fill(x, y, x + t, y + cardH, edge);
         graphics.fill(x + cardW - t, y, x + cardW, y + cardH, edge);
         final int ix = x + (cardW - imageW) / 2, iy = y + 4;
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, a.picture(), ix, iy, 0.0F, 0.0F,
                 imageW, imageH, TEX_W, TEX_H, TEX_W, TEX_H);
         *///?} else {

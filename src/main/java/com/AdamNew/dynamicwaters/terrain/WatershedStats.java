@@ -62,6 +62,8 @@ public final class WatershedStats {
 
     public static final LongAdder lakesClosed = new LongAdder();
 
+    public static final LongAdder lakesLedOut = new LongAdder(), lakesNotLedOut = new LongAdder();
+
     public static final LongAdder lakesCapped = new LongAdder();
 
     public static final LongAdder deadEndLakes = new LongAdder();
@@ -130,6 +132,8 @@ public final class WatershedStats {
     public static final LongAdder seamSidesKept = new LongAdder();
     public static final LongAdder seamNeighbourRoutes = new LongAdder();
 
+    public static final LongAdder seamRoutesKept = new LongAdder();
+
     public static final LongAdder seamCyclesBroken = new LongAdder();
     public static final LongAdder seamCyclesLeft = new LongAdder();
     public static final LongAdder seamFlowLoops = new LongAdder();
@@ -142,6 +146,8 @@ public final class WatershedStats {
     public static final LongAdder seamPassingClimb = new LongAdder();
 
     public static final LongAdder riversThinned = new LongAdder(), riversClimbing = new LongAdder();
+
+    public static final LongAdder brooks = new LongAdder(), brookBlocks = new LongAdder(), headsWithoutFalls = new LongAdder();
 
     public static final LongAdder sharedLakeUndercuts = new LongAdder();
 
@@ -177,6 +183,9 @@ public final class WatershedStats {
     public static final LongAdder underNotClear = new LongAdder();
     public static final LongAdder underNoRoom = new LongAdder();
     public static final LongAdder underByChance = new LongAdder();
+
+    public static final LongAdder hillPasses = new LongAdder(), hillPassesWide = new LongAdder(), hillPassCells = new LongAdder(),
+            passNoWay = new LongAdder();
 
     public static final LongAdder carveCalls = new LongAdder();
     public static final LongAdder carveNanos = new LongAdder();
@@ -288,6 +297,7 @@ public final class WatershedStats {
         seamSidesPooled.reset();
         seamSidesKept.reset();
         seamNeighbourRoutes.reset();
+        seamRoutesKept.reset();
         seamCyclesBroken.reset();
         seamCyclesLeft.reset();
         seamFlowLoops.reset();
@@ -297,6 +307,9 @@ public final class WatershedStats {
         seamPassingClimb.reset();
         riversThinned.reset();
         riversClimbing.reset();
+        brooks.reset();
+        brookBlocks.reset();
+        headsWithoutFalls.reset();
         sharedLakeUndercuts.reset();
         riversUnderSharedRim.reset();
         deadEndOutletsClosed.reset();
@@ -318,6 +331,10 @@ public final class WatershedStats {
         underNotClear.reset();
         underNoRoom.reset();
         underByChance.reset();
+        hillPasses.reset();
+        hillPassesWide.reset();
+        hillPassCells.reset();
+        passNoWay.reset();
         carveCalls.reset();
         carveNanos.reset();
         carvingsReused.reset();
@@ -359,7 +376,8 @@ public final class WatershedStats {
         sb.append(String.format("  paths emitted: %d, lakes emitted: %d\n", pathsEmitted.sum(), lakesEmitted.sum()));
         sb.append(String.format("  lakes given another level: %d, dropped: %d (for a river running in under them: %d)%n",
                 lakesSettled.sum(), lakesDropped.sum(), lakesUndercut.sum()));
-        sb.append(String.format("  lakes closed (keeping their water): %d%n", lakesClosed.sum()));
+        sb.append(String.format("  lakes closed (keeping their water): %d; lakes with no way out given a river: %d, no way for one: %d%n",
+                lakesClosed.sum(), lakesLedOut.sum(), lakesNotLedOut.sum()));
         sb.append(String.format("  lakes kept to the level a too wide bowl reached: %d%n", lakesCapped.sum()));
         sb.append(String.format("  rivers ended in a lake before a seam: %d (no room for one: %d; side streams ended with them: %d;"
                 + " under the water of a lake over a seam: %d, ended under its rim: %d; lake outlets closed instead: %d)%n",
@@ -379,8 +397,8 @@ public final class WatershedStats {
         sb.append(String.format("  hollows beside a lake's water: %d columns flooded, %d raised to hold it%n",
                 lakeHollowsFlooded.sum(), lakeHollowsHeld.sum()));
         sb.append(String.format("  seam sides: %d taken over (%d for water pooled by the seam), %d kept to the tile's own routing;"
-                + " neighbours routed for them: %d%n",
-                seamSidesTaken.sum(), seamSidesPooled.sum(), seamSidesKept.sum(), seamNeighbourRoutes.sum()));
+                + " neighbours routed for them: %d, their own builds went on from %d%n",
+                seamSidesTaken.sum(), seamSidesPooled.sum(), seamSidesKept.sum(), seamNeighbourRoutes.sum(), seamRoutesKept.sum()));
         sb.append(String.format("  seam cycles: %d led out, %d ended in lakes either side, %d flow loops;"
                 + " ways out refused for coming round a corner: %d; crossings held up to the next tile's water: %d;"
                 + " rivers through a corner ended before it: %d (%d that would have climbed); river cells widened to the water"
@@ -389,6 +407,8 @@ public final class WatershedStats {
                 seamPassingThrough.sum(), seamPassingClimb.sum(), seamWidenedAsTold.sum()));
         sb.append(String.format("  rivers with nowhere to go on thinned out at the edge of a tile: %d, of them that would have climbed: %d%n",
                 riversThinned.sum(), riversClimbing.sum()));
+        sb.append(String.format("  narrow streams: %d, %d blocks of them; river heads relaid without falls: %d%n", brooks.sum(),
+                brookBlocks.sum(), headsWithoutFalls.sum()));
         sb.append(String.format("  river pieces brought down to the river they join alongside: %d%n", loweredAlongside.sum()));
         sb.append(String.format("  cave openings filled in the heightfield: %d%n", caveSpikesFilled.sum()));
         sb.append(String.format("  rocks in the rivers: %d columns of %d they could stand in%n", rockColumns.sum(), fastColumns.sum()));
@@ -402,6 +422,8 @@ public final class WatershedStats {
         sb.append(String.format("  river stretches sent underground: %d, %d cells of river; feet passed over: not here %d,"
                 + " not clear below %d, no room %d, not drawn %d%n", underStretches.sum(), underCells.sum(), underNotHere.sum(),
                 underNotClear.sum(), underNoRoom.sum(), underByChance.sum()));
+        sb.append(String.format("  rivers through a hill: %d (%d wide), %d cells under a roof; no way %d%n", hillPasses.sum(),
+                hillPassesWide.sum(), hillPassCells.sum(), passNoWay.sum()));
         sb.append(String.format("  ice floes: %d floe ticks, %.4f ms each; of %d looks round, %d overlapping, %d well over%n", iceFloeTicks.sum(),
                 iceFloeNanos.sum() / 1.0e6 / Math.max(1L, iceFloeTicks.sum()), iceFloeLooks.sum(), iceFloeOverlaps.sum(), iceFloeCrowded.sum()));
         sb.append(String.format("  fallen trunks: %d (%d over mountain rivers) in %d chunks asked, %.3f ms a chunk%n", riverLogs.sum(),

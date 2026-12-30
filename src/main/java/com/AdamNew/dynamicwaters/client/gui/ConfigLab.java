@@ -146,20 +146,21 @@ public final class ConfigLab {
             final int rows = screen.list.children().size();
             screen.list.setScrollAmount(1e6);
             steps.add(0, () -> {
-                click(widget(rows - 2, 0));
-                check("advanced folds away", screen.list.children().size() == rows - 1);
+                click(widget(rows - 3, 0));
+                check("advanced folds away", screen.list.children().size() == rows - 2);
                 screen.select(category("lowlandRivers"));
             });
         });
 
+        steps.add(() -> screen.list.setScrollAmount(58.0));
         steps.add(() -> {
-            final AbstractWidget width = widget(4, 0);
+            final AbstractWidget width = widget(5, 0);
             click(width.getX() + width.getWidth() - 5, width.getY() + 7);
         });
         steps.add(() -> { });
         steps.add(() -> {
             check("a slider to its end: " + Config.LOWLAND_RIVER_WIDTH.get(), Config.LOWLAND_RIVER_WIDTH.get() >= 1.9);
-            final AbstractWidget width = widget(4, 0);
+            final AbstractWidget width = widget(5, 0);
             click(width.getX() + 4 + (width.getWidth() - 8) * 2 / 3.0, width.getY() + 7);
         });
         steps.add(() -> { });
@@ -167,11 +168,12 @@ public final class ConfigLab {
             final double at = Config.LOWLAND_RIVER_WIDTH.get();
             check("a slider two thirds of the way: " + at, Math.abs(at - 1.5) < 0.051);
             ConfigWriter.set(Config.LOWLAND_RIVER_WIDTH, 1.0);
-            final AbstractWidget width = widget(4, 0);
+            final AbstractWidget width = widget(5, 0);
+            final double was = screen.scrolled();
             screen.mouseScrolled(width.getX(), width.getY(), 0.0, -1.0);
-            check("the wheel scrolls the list", screen.scrolled() > 0.0);
+            check("the wheel scrolls the list", screen.scrolled() > was);
         });
-        for (String[] e : new String[][] {{"lowlandRivers", "1"}, {"waterfalls", "11"}, {"shores", "2"}, {"plants", "2"}, {"plants", "6"},
+        for (String[] e : new String[][] {{"lowlandRivers", "1"}, {"lowlandRivers", "2"}, {"waterfalls", "11"}, {"shores", "2"}, {"plants", "2"}, {"plants", "6"},
                 {"visuals", "3"}}) {
             steps.add(() -> {
                 screen.select(category(e[0]));
@@ -192,6 +194,26 @@ public final class ConfigLab {
                 });
             });
         }
+
+        steps.add(() -> {
+            Config.RIVER_BIOMES.set(List.of("minecraft:plains minecraft:meadow -> mymod:plains_river", "#minecraft:is_savanna -> mymod:savanna_river", "bad"));
+            Config.BIOME_WATER_CHANCE.set(List.of("minecraft:desert -> lowland 0.2, mountain 0.2, lakes 0"));
+            mc.setScreen(new com.AdamNew.dynamicwaters.client.gui.water.RiverBiomesScreen(screen));
+        });
+        steps.add(() -> shot("river-biomes"));
+        steps.add(() -> {
+            final DWScreen rules = (DWScreen) mc.screen;
+            for (int i = 0; i < 2; i++) rules.mouseClicked(rules.width / 2.0, 45.0, 0);
+            check("two clicks edit a rule", !(mc.screen instanceof com.AdamNew.dynamicwaters.client.gui.water.RiverBiomesScreen));
+        });
+        steps.add(() -> shot("river-biome-edit"));
+        steps.add(() -> mc.setScreen(new com.AdamNew.dynamicwaters.client.gui.water.BiomeChancesScreen(screen)));
+        steps.add(() -> shot("biome-chances"));
+        steps.add(() -> {
+            Config.RIVER_BIOMES.set(List.of());
+            Config.BIOME_WATER_CHANCE.set(List.of());
+            mc.setScreen(screen);
+        });
 
         for (TerrainPreset p : new TerrainPreset[] {TerrainPreset.MANY_RIVERS, TerrainPreset.FEW_RIVERS, TerrainPreset.USUAL_RIVERS}) {
             steps.add(() -> ConfigWriter.apply(p));

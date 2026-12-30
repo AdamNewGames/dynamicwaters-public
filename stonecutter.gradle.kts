@@ -28,7 +28,6 @@ stonecutter parameters {
 		replace("Direction.getNearest(", "Direction.getApproximateNearest(")
 
 		replace("BuiltInRegistries.REGISTRY.get(", "BuiltInRegistries.REGISTRY.getValue(")
-		replace("markPosForPostprocessing(", "markPosForPostProcessing(")
 	}
 
 	replacements.regex(current.parsed >= "1.21.2") {
@@ -45,35 +44,62 @@ stonecutter parameters {
 	}
 	replacements.string(current.parsed >= "1.21.11") {
 		replace("::location", "::identifier")
-	}
-	replacements.string(current.parsed >= "26") {
-		replace("GuiGraphics", "GuiGraphicsExtractor")
 		replace("import net.minecraft.Util;", "import net.minecraft.util.Util;")
 		replace("net.minecraft.Util.", "net.minecraft.util.Util.")
-		replace("ChunkPos.asLong(", "ChunkPos.pack(")
-		replace("DripstoneThickness", "SpeleothemThickness")
-		replace("WaterlilyBlock", "LilyPadBlock")
 		replace("net.minecraft.world.entity.animal.WaterAnimal", "net.minecraft.world.entity.animal.fish.WaterAnimal")
-		replace("net.minecraft.world.entity.vehicle.Boat", "net.minecraft.world.entity.vehicle.boat.Boat")
-		replace(".toLong()", ".pack()")
-		replace("new ChunkPos(BlockPos.", "ChunkPos.containing(BlockPos.")
-		replace("DensityFunction.HOLDER_HELPER_CODEC", "DensityFunction.CODEC")
-
-		replace("initialDensityWithoutJaggedness()", "preliminarySurfaceLevel()")
+		replace("net.minecraft.world.entity.vehicle.Boat", "net.minecraft.world.entity.vehicle.boat.AbstractBoat")
 		replace(".holders()", ".listElements()")
 		replace(".getHolder(Biomes.", ".get(Biomes.")
 		replace(".getMinSection()", ".getMinSectionY()")
-
-		replace("getMaxSection() - 1", "getMaxSectionY()")
 		replace("floe.moveTo(", "floe.snapTo(")
 		replace("setUnsaved(true)", "markUnsaved()")
 		replace("isControlledByLocalInstance()", "isLocalInstanceAuthoritative()")
 		replace("FMLEnvironment.dist.", "FMLEnvironment.getDist().")
 		replace("level.getSharedSpawnPos()", "level.getRespawnData().pos()")
+		replace("ICE_FLOE.get().create(level)", "ICE_FLOE.get().create(level, net.minecraft.world.entity.EntitySpawnReason.NATURAL)")
+		replace("mc.tell(", "mc.schedule(")
+		replace(".getScrollAmount()", ".scrollAmount()")
+		replace("protected int getScrollbarPosition()", "protected int scrollBarX()")
+		replace("net.minecraft.client.ParticleStatus", "net.minecraft.server.level.ParticleStatus")
+		replace("camera.getPosition()", "camera.position()")
+		replace("camera.getEntity()", "camera.entity()")
+		replace("camera.getBlockPosition()", "camera.blockPosition()")
+		replace("sound.getLocation()", "sound.getIdentifier()")
+		replace("getInstance().getTimer()", "getInstance().getDeltaTracker()")
+		replace("q.getSprite()", "q.sprite()")
+		replace("q.getTintIndex()", "q.tintIndex()")
+		replace("g.renderComponentTooltip(", "g.setComponentTooltipForNextFrame(")
+
+		replace("initialDensityWithoutJaggedness()", "preliminarySurfaceLevel()")
+
+		replace("getMaxSection() - 1", "getMaxSectionY()")
 
 		replace(".addCooldown(this, ", ".addCooldown(stack, ")
-		replace("BlockTags.SAPLINGS", "BlockItemTags.SAPLINGS.block()")
+	}
+	replacements.string(current.parsed >= "26") {
+		replace("GuiGraphics", "GuiGraphicsExtractor")
+		replace("ChunkPos.asLong(", "ChunkPos.pack(")
+		replace("WaterlilyBlock", "LilyPadBlock")
+		replace(".toLong()", ".pack()")
+		replace("new ChunkPos(BlockPos.", "ChunkPos.containing(BlockPos.")
 		replace("IntProvider.CODEC", "net.minecraft.util.valueproviders.IntProviders.CODEC")
+		replace("BlockTags.SMALL_DRIPLEAF_PLACEABLE", "BlockTags.SUPPORTS_SMALL_DRIPLEAF")
+
+		replace(" renderContents(", " extractContents(")
+		replace(" renderContent(", " extractContent(")
+		replace("void renderListBackground(", "void extractListBackground(")
+		replace("void renderListSeparators(", "void extractListSeparators(")
+		replace("void renderScrollbar(", "void extractScrollbar(")
+		replace("renderer.state.CameraRenderState", "renderer.state.level.CameraRenderState")
+		replace("renderer.state.QuadParticleRenderState", "renderer.state.level.QuadParticleRenderState")
+		replace("out.drawString(", "out.text(")
+		replace("out.drawCenteredString(", "out.centeredText(")
+	}
+	replacements.string(current.parsed >= "26.2") {
+		replace("markPosForPostprocessing(", "markPosForPostProcessing(")
+		replace("DripstoneThickness", "SpeleothemThickness")
+		replace("DensityFunction.HOLDER_HELPER_CODEC", "DensityFunction.CODEC")
+		replace("BlockTags.SAPLINGS", "BlockItemTags.SAPLINGS.block()")
 
 		replace("Blocks.WHITE_TERRACOTTA", "Blocks.DYED_TERRACOTTA.white()")
 		replace("Blocks.ORANGE_TERRACOTTA", "Blocks.DYED_TERRACOTTA.orange()")
@@ -81,44 +107,48 @@ stonecutter parameters {
 		replace("Blocks.LIGHT_GRAY_TERRACOTTA", "Blocks.DYED_TERRACOTTA.lightGray()")
 		replace("Blocks.BROWN_TERRACOTTA", "Blocks.DYED_TERRACOTTA.brown()")
 		replace("Blocks.RED_TERRACOTTA", "Blocks.DYED_TERRACOTTA.red()")
-		replace("BlockTags.SMALL_DRIPLEAF_PLACEABLE", "BlockTags.SUPPORTS_SMALL_DRIPLEAF")
-		replace("ICE_FLOE.get().create(level)", "ICE_FLOE.get().create(level, net.minecraft.world.entity.EntitySpawnReason.NATURAL)")
-	}
 
-	replacements.string(current.parsed >= "26") {
 		replace(".setScreen(", ".gui.setScreen(")
 		replace(".getOverlay()", ".gui.overlay()")
-		replace("mc.tell(", "mc.schedule(")
-		replace(".getScrollAmount()", ".scrollAmount()")
-		replace("g.renderComponentTooltip(", "g.setComponentTooltipForNextFrame(")
-		replace("g.renderItem(", "g.item(")
-		replace("g.renderOutline(", "g.outline(")
-		replace("protected int getScrollbarPosition()", "protected int scrollBarX()")
 		replace("getMainCamera().getPosition()", "mainCamera().position()")
-		replace("net.minecraft.client.ParticleStatus", "net.minecraft.server.level.ParticleStatus")
-		replace("camera.getPosition()", "camera.position()")
-		replace("camera.getEntity()", "camera.entity()")
-		replace("camera.getBlockPosition()", "camera.blockPosition()")
 
 		replace("levelRenderer.setSectionDirty(", "levelExtractor.setSectionDirty(")
 		replace("levelRenderer.allChanged()", "levelExtractor.allChanged()")
-		replace("sound.getLocation()", "sound.getIdentifier()")
-		replace("getInstance().getTimer()", "getInstance().getDeltaTracker()")
 	}
-	replacements.regex(current.parsed >= "26") {
+	replacements.regex(current.parsed >= "26.2") {
 		replace("\\bmc\\.screen\\b(?![(\\w])", "mc.gui.screen()", "\\bmc\\.gui\\.screen\\(\\)", "mc.screen")
-
-		replace("\\b(control|reset|use|open)\\.render\\(", "\$1.extractRenderState(",
-			"\\b(control|reset|use|open)\\.extractRenderState\\(", "\$1.render(")
+	}
+	replacements.string(current.parsed >= "1.21.11" && current.parsed < "26.2") {
+		replace("getMainCamera().getPosition()", "getMainCamera().position()")
+	}
+	replacements.string(current.parsed >= "26" && current.parsed < "26.2") {
+		replace("gameRenderer.gameRenderState()", "gameRenderer.getGameRenderState()")
+		replace("gameRenderer.panorama().extractRenderState(graphics, width, height)",
+			"gameRenderer.getPanorama().extractRenderState(graphics, width, height, true)")
+	}
+	replacements.regex(current.parsed >= "1.21.11") {
 		replace("\\b(g|graphics|guiGraphics)\\.drawString\\(", "com.AdamNew.dynamicwaters.client.gui.Gfx.text(\$1, ",
 			"com\\.AdamNew\\.dynamicwaters\\.client\\.gui\\.Gfx\\.text\\((g|graphics|guiGraphics), ", "\$1.drawString(")
 		replace("\\b(g|graphics|guiGraphics)\\.drawCenteredString\\(", "com.AdamNew.dynamicwaters.client.gui.Gfx.centeredText(\$1, ",
 			"com\\.AdamNew\\.dynamicwaters\\.client\\.gui\\.Gfx\\.centeredText\\((g|graphics|guiGraphics), ", "\$1.drawCenteredString(")
 	}
 
+	replacements.string(current.parsed >= "26") {
+		replace("g.renderItem(", "g.item(")
+		replace("g.renderOutline(", "g.outline(")
+	}
+	replacements.regex(current.parsed >= "26") {
+		replace("\\b(control|reset|use|open)\\.render\\(", "\$1.extractRenderState(",
+			"\\b(control|reset|use|open)\\.extractRenderState\\(", "\$1.render(")
+	}
+
 	replacements.regex(current.parsed >= "26") {
 		replace("displayClientMessage\\(([^;]*), true\\);", "sendOverlayMessage(\$1);",
 			"sendOverlayMessage\\(([^;]*)\\);", "displayClientMessage(\$1, true);")
+	}
+
+	replacements.string(current.parsed >= "1.21.11" && current.parsed < "26") {
+		replace("player.sendSystemMessage(", "((net.minecraft.server.level.ServerPlayer) player).sendSystemMessage(")
 	}
 
 	replacements.regex(current.parsed >= "26") {

@@ -408,6 +408,7 @@ public final class RiverNetworkBuilder {
             if (terraced()) {
                 RiverLevels.assign(shaped, generator, randomState, seaLevel, worldSeed, trunk.cellX(), trunk.cellZ());
             }
+            com.AdamNew.dynamicwaters.LowlandTunnels.assign(shaped, generator, randomState, seaLevel);
         }
         LoadingProgressTracker.completeRegion(key);
         labDump(trunk.cellX() + 90000, trunk.cellZ(), field, shaped);
@@ -593,6 +594,7 @@ public final class RiverNetworkBuilder {
         com.AdamNew.dynamicwaters.RiverBraids.lay(shaped, worldSeed, seaLevel, generator, randomState);
         // See RiverLevels.
         if (terraced()) RiverLevels.assign(shaped, generator, randomState, seaLevel, worldSeed, rx, rz);
+        com.AdamNew.dynamicwaters.LowlandTunnels.assign(shaped, generator, randomState, seaLevel);
         final long done = System.nanoTime();
         com.AdamNew.dynamicwaters.terrain.WatershedStats.lowlandRegions.increment();
         com.AdamNew.dynamicwaters.terrain.WatershedStats.lowlandRegionNanos.add(done - started + own.nanos);

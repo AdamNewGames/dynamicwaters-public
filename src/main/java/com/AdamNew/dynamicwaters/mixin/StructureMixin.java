@@ -24,7 +24,7 @@ import net.minecraft.world.level.biome.Biome;
 public class StructureMixin {
     @Inject(method = "generate", at = @At("RETURN"), cancellable = true)
     private void dynamicwaters$cancelStructureInRiver(
-            //? if >=26 {
+            //? if >=1.21.11 {
             /*Holder<Structure> pSelected,
             net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> pDimension,
             *///?}

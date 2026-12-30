@@ -115,15 +115,15 @@ public class RiverMistParticle extends DWParticle {
     }
 
     @Override
-    //? if >=26 {
-    /*public void extract(net.minecraft.client.renderer.state.level.QuadParticleRenderState out, Camera camera, float partialTick) {
+    //? if >=1.21.11 {
+    /*public void extract(net.minecraft.client.renderer.state.QuadParticleRenderState out, Camera camera, float partialTick) {
     *///?} else {
     public void render(VertexConsumer out, Camera camera, float partialTick) {
     //?}
         final float life = Mth.clamp((this.age + partialTick) / this.lifetime, 0.0F, 1.0F);
         this.alpha = this.peakAlpha * ease(life / FADE_IN) * ease((1.0F - life) / FADE_OUT);
         if (this.alpha >= 0.01F) {
-            //? if >=26 {
+            //? if >=1.21.11 {
             /*super.extract(out, camera, partialTick);
             *///?} else {
             super.render(out, camera, partialTick);
@@ -146,7 +146,7 @@ public class RiverMistParticle extends DWParticle {
 
         @Override
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
-                //? if >=26 {
+                //? if >=1.21.11 {
                 /*double xSpeed, double ySpeed, double zSpeed, net.minecraft.util.RandomSource random) {
                 *///?} else {
                 double xSpeed, double ySpeed, double zSpeed) {

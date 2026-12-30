@@ -1,5 +1,6 @@
 package com.AdamNew.dynamicwaters.command;
 
+import com.AdamNew.dynamicwaters.Config;
 import com.AdamNew.dynamicwaters.HydrologyManager;
 import com.AdamNew.dynamicwaters.MainRivers;
 import com.AdamNew.dynamicwaters.WaterfallCaves;
@@ -45,7 +46,7 @@ public final class RiverLocateCommand {
     private static final double LOWLAND_FALL_BACK = 12.0;
 
     private enum Kind {
-        RIVER, LONG_RIVER, HORSESHOE, DOUBLE_LOOP, BRAIDED_RIVER, WATERFALL, CAVE, LAKE, DELTA, GORGE;
+        RIVER, LONG_RIVER, HORSESHOE, DOUBLE_LOOP, BRAIDED_RIVER, WATERFALL, CAVE, LAKE, DELTA, GORGE, TUNNEL;
 
         String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -102,8 +103,10 @@ public final class RiverLocateCommand {
         CompletableFuture.supplyAsync(() -> kind.sight() != null ? findLong(kind, pos.x, pos.z, generator, randomState, seaLevel)
                         : kind.lowland()
                         ? findLowland(kind, pos.x, pos.z, generator, randomState, seaLevel)
-                        : nearer(findMountain(kind, pos.x, pos.z, generator, randomState, seaLevel),
-                                kind == Kind.WATERFALL && RiverNetworkBuilder.terraced()
+                        : nearer(kind == Kind.TUNNEL && !Config.MOUNTAIN_RIVER_TUNNELS.get() ? null
+                                        : findMountain(kind, pos.x, pos.z, generator, randomState, seaLevel),
+                                kind == Kind.TUNNEL ? findLowlandTunnel(pos.x, pos.z, generator, randomState, seaLevel)
+                                        : kind == Kind.WATERFALL && RiverNetworkBuilder.terraced()
                                         ? findLowlandFall(pos.x, pos.z, generator, randomState, seaLevel) : null, pos))
                 .whenComplete((found, error) -> server.execute(() -> report(source, kind, what, pos, found, error)));
         return 1;
@@ -155,6 +158,13 @@ public final class RiverLocateCommand {
                         continue;
                     }
                     for (WatershedPath p : data.allPaths) {
+                        if (kind == Kind.TUNNEL) {
+                            final int[] mouth = HydrologyManager.mouthNear(p, x, z, bestSq);
+                            if (mouth == null || !HydrologyManager.carvedRiver(p, generator, randomState)) continue;
+                            bestSq = sq(mouth[0] - x, mouth[2] - z);
+                            best = mouth;
+                            continue;
+                        }
                         Boolean carved = null;
                         for (int f = 0; f + 1 < p.validNodeCount; f++) {
                             if (!WatershedPath.isFall(p.segmentsY, f) || p.segmentsY[f + 1] - p.segmentsY[f] < FALL_MIN) continue;
@@ -298,6 +308,42 @@ public final class RiverLocateCommand {
                     }
                 }
             }
+        }
+        return best;
+    }
+
+    private static int[] findLowlandTunnel(double x, double z, ChunkGenerator generator, RandomState randomState, int seaLevel) {
+        final int size = MainRivers.REGION_SIZE;
+        final int hx = Math.floorDiv(Mth.floor(x), size), hz = Math.floorDiv(Mth.floor(z), size);
+        int[] best = null;
+        double bestSq = Double.MAX_VALUE;
+        for (int rx = hx - LOWLAND_REACH; rx <= hx + LOWLAND_REACH; rx++) {
+            for (int rz = hz - LOWLAND_REACH; rz <= hz + LOWLAND_REACH; rz++) {
+                for (RiverGraphEdge edge : MainRivers.getRegion(rx, rz, generator, HydrologyManager.getDummyAccessor(), randomState)) {
+                    if (edge.delta() || edge.fractal().boxDistanceSq(x, z) >= bestSq) continue;
+                    int[] mouth = edge.tunnelCourse() == null ? null
+                            : HydrologyManager.mouthNear(edge.tunnelCourse(), x, z, bestSq);
+                    if (mouth == null) mouth = mainPassTunnel(edge, x, z, bestSq, generator, randomState, seaLevel);
+                    if (mouth == null) continue;
+                    bestSq = sq(mouth[0] - x, mouth[2] - z);
+                    best = mouth;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static int[] mainPassTunnel(RiverGraphEdge edge, double x, double z, double limitSq, ChunkGenerator generator,
+            RandomState randomState, int seaLevel) {
+        final double[] s = edge.fractal().segments;
+        int[] best = null;
+        double bestSq = limitSq;
+        for (int i = 0; i + 1 < s.length; i += 2) {
+            final double d = sq(s[i] - x, s[i + 1] - z);
+            if (d >= bestSq || !HydrologyManager.lowlandTunnelAt(edge, s[i], s[i + 1], generator, randomState)) continue;
+            bestSq = d;
+            final int water = HydrologyManager.edgeWaterY(edge, s[i], s[i + 1], seaLevel);
+            best = new int[] { Mth.floor(s[i]), water, Mth.floor(s[i + 1]), Mth.floor(s[i]), water + 1, Mth.floor(s[i + 1]) };
         }
         return best;
     }

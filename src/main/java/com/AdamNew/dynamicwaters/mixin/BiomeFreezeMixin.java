@@ -1,7 +1,6 @@
 package com.AdamNew.dynamicwaters.mixin;
 
 import com.AdamNew.dynamicwaters.Config;
-import com.AdamNew.dynamicwaters.HydrologyManager;
 import com.AdamNew.dynamicwaters.RiverIce;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
@@ -38,8 +37,6 @@ public class BiomeFreezeMixin {
         if (!fluid.is(FluidTags.WATER) || fluid.isSource() || !(level.getBlockState(pos).getBlock() instanceof LiquidBlock)) {
             return false;
         }
-        if (!RiverIce.riversHere(level) || RiverIce.wideWater(level, pos)) return false;
-        final int x = pos.getX(), y = pos.getY(), z = pos.getZ();
-        return HydrologyManager.isMountainRiverWater(x, y, z) || HydrologyManager.nearMountainFall(x, y, z);
+        return RiverIce.riverRuns(level, pos);
     }
 }

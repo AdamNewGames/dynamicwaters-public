@@ -21,6 +21,16 @@ public class EntityMixin {
     private void dynamicwaters$captureContextReturn(CallbackInfoReturnable<Boolean> cir) {
         EntityPhysicsContext.clear();
     }
+    *///?} else if >=1.21.11 {
+    /*    @Inject(method = "updateInWaterStateAndDoFluidPushing", at = @At("HEAD"))
+    private void dynamicwaters$captureContextHead(CallbackInfoReturnable<Boolean> cir) {
+        EntityPhysicsContext.set((Entity)(Object)this);
+    }
+
+    @Inject(method = "updateInWaterStateAndDoFluidPushing", at = @At("RETURN"))
+    private void dynamicwaters$captureContextReturn(CallbackInfoReturnable<Boolean> cir) {
+        EntityPhysicsContext.clear();
+    }
     *///?} else {
     @Inject(method = "updateFluidHeightAndDoFluidPushing(Lnet/minecraft/tags/TagKey;D)Z", at = @At("HEAD"))
     private void dynamicwaters$captureContextHead(TagKey<Fluid> fluidTag, double motionScale, CallbackInfoReturnable<Boolean> cir) {
@@ -40,15 +50,7 @@ public class EntityMixin {
 
         boolean isBoat = entity instanceof net.minecraft.world.entity.vehicle.Boat;
         boolean isItem = entity instanceof net.minecraft.world.entity.item.ItemEntity;
-        String className = entity.getClass().getName().toLowerCase();
-        boolean isPhysicsObj = className.contains("physics") ||
-                               className.contains("ship") ||
-                               className.contains("valkyrien") ||
-                               className.contains("eureka") ||
-                               className.contains("vs2") ||
-                               className.contains("sable") ||
-                               className.contains("aeronautics") ||
-                               className.contains("contraption");
+        boolean isPhysicsObj = EntityPhysicsContext.isPhysicsObject(entity);
         if (!isBoat && !isItem && !isPhysicsObj) return;
 
         if (isPhysicsObj ? entity.level().isClientSide() : !entity.isControlledByLocalInstance()) return;

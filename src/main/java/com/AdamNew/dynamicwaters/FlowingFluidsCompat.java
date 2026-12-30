@@ -19,16 +19,22 @@ public final class FlowingFluidsCompat {
         static final boolean LOADED = com.AdamNew.dynamicwaters.platform.Platform.isModLoaded("flowing_fluids");
     }
 
-    private static final ThreadLocal<boolean[]> VANILLA_TICK = ThreadLocal.withInitial(() -> new boolean[1]);
+    private static Thread vanillaTicking;
 
     public static boolean vanillaTick() {
-        return VANILLA_TICK.get()[0];
+        final Thread ticking = vanillaTicking;
+        return ticking != null && ticking == Thread.currentThread();
+    }
+
+    private static void vanillaTick(boolean on) {
+        if (on) vanillaTicking = Thread.currentThread();
+        else if (vanillaTick()) vanillaTicking = null;
     }
 
     public static void tickStarts(ServerLevel level, BlockPos pos, Fluid fluid) {
         final boolean over = fluid.isSame(Fluids.WATER) && pos.getY() >= level.getSeaLevel() && HydrologyManager.riversIn(level);
         final boolean games = over && riverWater(pos.getX(), pos.getY(), pos.getZ(), level);
-        VANILLA_TICK.get()[0] = games;
+        vanillaTick(games);
         if (LAB && over) labCount(games ? 0 : 1, pos);
     }
 
@@ -70,7 +76,7 @@ public final class FlowingFluidsCompat {
     }
 
     public static void tickEnds() {
-        VANILLA_TICK.get()[0] = false;
+        vanillaTick(false);
     }
 
     public static boolean mayWallIn(BlockPos pos, BlockState state) {

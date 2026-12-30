@@ -27,7 +27,7 @@ public final class ClearRiverWater {
     private ClearRiverWater() {
     }
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*    public static void apply(Camera camera, float renderDistance, net.minecraft.client.renderer.fog.FogData fog) {
         final float share = share(camera);
         if (share <= 0.0F) return;

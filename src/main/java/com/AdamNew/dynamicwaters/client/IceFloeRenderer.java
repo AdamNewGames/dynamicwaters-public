@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.level.block.Blocks;
 
-//? if >=26 {
+//? if >=1.21.11 {
 /*public class IceFloeRenderer extends EntityRenderer<IceFloe, IceFloeRenderer.State> {
 *///?} else {
 public class IceFloeRenderer extends EntityRenderer<IceFloe> {
@@ -16,21 +16,27 @@ public class IceFloeRenderer extends EntityRenderer<IceFloe> {
 
     private static final float TWO_PLATES_FROM = 0.5f;
 
-    //? if >=26 {
+    //? if >=1.21.11 {
     /*    public static final class State extends net.minecraft.client.renderer.entity.state.EntityRenderState {
         float size;
         float yRot;
         long shape;
+        //? if >=26 {
         final net.minecraft.client.renderer.block.BlockModelRenderState ice = new net.minecraft.client.renderer.block.BlockModelRenderState();
+        //?}
     }
 
+    //? if >=26 {
     private static final net.minecraft.client.renderer.block.model.BlockDisplayContext DISPLAY =
             net.minecraft.client.renderer.block.model.BlockDisplayContext.create();
     private final net.minecraft.client.renderer.block.BlockModelResolver blocks;
+    //?}
 
     public IceFloeRenderer(EntityRendererProvider.Context context) {
         super(context);
+        //? if >=26 {
         this.blocks = context.getBlockModelResolver();
+        //?}
         this.shadowRadius = 0.0f;
     }
 
@@ -45,14 +51,20 @@ public class IceFloeRenderer extends EntityRenderer<IceFloe> {
         state.size = floe.size();
         state.yRot = floe.getYRot();
         state.shape = shapeOf(floe);
+        //? if >=26 {
         blocks.update(state.ice, Blocks.ICE.defaultBlockState(), DISPLAY);
+        //?}
     }
 
     @Override
     public void submit(State state, PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector out,
-            net.minecraft.client.renderer.state.level.CameraRenderState camera) {
+            net.minecraft.client.renderer.state.CameraRenderState camera) {
         draw(state.size, state.yRot, state.shape, pose,
+                //? if >=26 {
                 () -> state.ice.submit(pose, out, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor));
+                //?} else {
+                () -> out.submitBlock(pose, Blocks.ICE.defaultBlockState(), state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor));
+                //?}
         super.submit(state, pose, out, camera);
     }
     *///?} else {

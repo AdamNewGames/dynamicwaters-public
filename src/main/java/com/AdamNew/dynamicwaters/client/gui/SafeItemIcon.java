@@ -39,7 +39,7 @@ public final class SafeItemIcon {
             if (fallback != null) fallback.run();
             return;
         }
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*        try {
             g.item(stack, x, y);
         } catch (Throwable t) {
@@ -60,7 +60,7 @@ public final class SafeItemIcon {
     }
 
     private static void texture(GuiGraphics g, Item item, int x, int y) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*final String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath();
         final String path = switch (id) {
             case "stone", "blue_ice", "gravel", "lily_pad", "fern", "oak_sapling" -> "block/" + id;

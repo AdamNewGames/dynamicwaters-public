@@ -1,7 +1,7 @@
 package com.AdamNew.dynamicwaters.client;
 
 import com.AdamNew.dynamicwaters.Config;
-import com.AdamNew.dynamicwaters.HydrologyManager;
+import com.AdamNew.dynamicwaters.LowlandLevels;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -64,9 +64,10 @@ public final class RiverWaterColor implements ColorResolver {
         } else if (!s.rivers() || is[0] == 0) {
             colour = own;
         } else {
-            final int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, Mth.floor(x), Mth.floor(z)) - 1;
+            final int column = Mth.floor(x), row = Mth.floor(z), sea = level.getSeaLevel();
+            final int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, column, row) - 1;
 
-            final float up = smooth((top - HydrologyManager.lowlandWaterY(x, z, level.getSeaLevel())) / MOUNTAIN_ABOVE);
+            final float up = top < sea ? 0.0F : smooth((top - LowlandLevels.at(column, row, sea)) / MOUNTAIN_ABOVE);
             colour = mix(own, mix(s.lowland(), s.mountain(), up), SHIFT);
         }
 

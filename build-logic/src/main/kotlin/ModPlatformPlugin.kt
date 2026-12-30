@@ -187,7 +187,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 			archiveBaseName.set(ctx.modId)
 			dependsOn(generateTask)
 			if (ctx.loader is Loader.Forge) {
-				manifest.attributes(ctx.loader.mixinConfigAttribute to "${ctx.modId}.mixins.json")
+				manifest.attributes(ctx.loader.mixinConfigAttribute to "${ctx.modId}.mixins.json,${ctx.modId}.compat.mixins.json")
 			}
 		}
 

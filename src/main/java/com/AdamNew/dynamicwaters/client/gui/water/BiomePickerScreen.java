@@ -31,12 +31,18 @@ public final class BiomePickerScreen extends com.AdamNew.dynamicwaters.client.gu
     private int listX, listY, listW, visible;
 
     public BiomePickerScreen(Screen parent, Consumer<String> onPick) {
+        this(parent, onPick, true);
+    }
+
+    BiomePickerScreen(Screen parent, Consumer<String> onPick, boolean tags) {
         super(Component.translatable("dynamicwaters.gui.waterColors.pickTitle"));
         this.parent = parent;
         this.onPick = onPick;
         final Registry<Biome> biomes = biomes();
         if (biomes != null) {
             biomes.keySet().stream().map(ResourceLocation::toString).sorted().forEach(all::add);
+        }
+        if (biomes != null && tags) {
             //? if >=1.21.2 {
             /*biomes.listTagIds().map(t -> "#" + com.AdamNew.dynamicwaters.platform.Compat.tagName(t)).sorted().forEach(all::add);
             *///?} else {

@@ -1,6 +1,6 @@
 package com.AdamNew.dynamicwaters.platform.fabric;
 
-//? if fabric && >=26 {
+//? if fabric && >=1.21.11 {
 /*import com.AdamNew.dynamicwaters.Config;
 import com.AdamNew.dynamicwaters.DynamicWaters;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;

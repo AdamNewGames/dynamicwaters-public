@@ -13,7 +13,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
-//? if <26 {
+//? if <1.21.11 {
 import net.minecraft.client.renderer.CubeMap;
 import net.minecraft.client.renderer.PanoramaRenderer;
 //?}
@@ -33,7 +33,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 public class DWConfigScreen extends DWScreen {
-    //? if <26 {
+    //? if <1.21.11 {
     private static final CubeMap CUBE_MAP = new CubeMap(
             ResourceLocation.fromNamespaceAndPath("dynamicwaters", "textures/gui/title/background/panorama"));
     private static final PanoramaRenderer PANORAMA = new PanoramaRenderer(CUBE_MAP);
@@ -327,11 +327,20 @@ public class DWConfigScreen extends DWScreen {
                     () -> com.AdamNew.dynamicwaters.client.gui.shore.RiverbankRulesScreen.spray(this)));
             case "riverWaterColor" -> rows.add(new EditorRow("dynamicwaters.gui.waterColors",
                     () -> new com.AdamNew.dynamicwaters.client.gui.water.WaterColorsScreen(this)));
-            case "normalRiverDensity", "mountainRiverDensity", "lakeDensity" -> rows.add(new EditorRow("dynamicwaters.gui.biomeChances",
-                    () -> new com.AdamNew.dynamicwaters.client.gui.water.BiomeChancesScreen(this)));
+            case "normalRiverDensity", "mountainRiverDensity", "lakeDensity" -> {
+                rows.add(new EditorRow("dynamicwaters.gui.biomeChances",
+                        () -> new com.AdamNew.dynamicwaters.client.gui.water.BiomeChancesScreen(this)));
+                if (!o.key().equals("lakeDensity")) rows.add(riverBiomes());
+            }
+            case "mountainRiverBiome", "lakeBiome" -> rows.add(riverBiomes());
             default -> {
             }
         }
+    }
+
+    private EditorRow riverBiomes() {
+        return new EditorRow("dynamicwaters.gui.riverBiomes",
+                () -> new com.AdamNew.dynamicwaters.client.gui.water.RiverBiomesScreen(this));
     }
 
     //? neoforge {
@@ -546,7 +555,7 @@ public class DWConfigScreen extends DWScreen {
     }
 
     static void panorama(GuiGraphics graphics, int width, int height, float fade, float partialTick) {
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*DWPanorama.extract(graphics, width, height);
         *///?} else if >=1.20.5 {
         PANORAMA.render(graphics, width, height, fade, partialTick);
@@ -772,7 +781,7 @@ public class DWConfigScreen extends DWScreen {
         }
 
         void placeAt(int x) {
-            //? if >=26 {
+            //? if >=1.21.11 {
             /*setX(x - 14);
             *///?} else if >=1.20.5 {
             setX(x - 16);
@@ -783,7 +792,7 @@ public class DWConfigScreen extends DWScreen {
 
         @Override
         public int getRowWidth() {
-            //? if >=26 {
+            //? if >=1.21.11 {
             /*return this.width - 24;
             *///?} else {
             return this.width - 28;
@@ -818,17 +827,17 @@ public class DWConfigScreen extends DWScreen {
         }
         //?}
 
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*@Override
-        protected void extractListBackground(GuiGraphics graphics) {
+        protected void renderListBackground(GuiGraphics graphics) {
         }
 
         @Override
-        protected void extractListSeparators(GuiGraphics graphics) {
+        protected void renderListSeparators(GuiGraphics graphics) {
         }
 
         @Override
-        protected void extractScrollbar(GuiGraphics graphics, int mouseX, int mouseY) {
+        protected void renderScrollbar(GuiGraphics graphics, int mouseX, int mouseY) {
             bar(graphics, contentHeight(), maxScrollAmount());
         }
         *///?} else if >=1.20.5 {
@@ -893,7 +902,7 @@ public class DWConfigScreen extends DWScreen {
             return widgets;
         }
 
-        //? if >=26 {
+        //? if >=1.21.11 {
         /*        @Override
         public final void extractContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovering, float partialTick) {
             render(graphics, 0, getContentY(), getContentX(), getContentWidth(), getContentHeight(), mouseX, mouseY,
