@@ -58,6 +58,11 @@ public final class ForgeClient {
         }
 
         @SubscribeEvent
+        public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
+            VanillaFlowClientEvents.onLoggingIn();
+        }
+
+        @SubscribeEvent
         public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
             VanillaFlowClientEvents.onLoggingOut();
             FlowZoneClient.onLoggingOut();

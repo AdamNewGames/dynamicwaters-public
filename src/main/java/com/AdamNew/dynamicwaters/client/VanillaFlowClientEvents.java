@@ -37,6 +37,14 @@ public final class VanillaFlowClientEvents {
         }
     }
 
+    public static void onLoggingIn() {
+        if (Minecraft.getInstance().getSingleplayerServer() == null) com.AdamNew.dynamicwaters.HydrologyManager.forgetWorld();
+    }
+
+    public static boolean ownServer(boolean memory) {
+        return memory && Minecraft.getInstance().getSingleplayerServer() != null;
+    }
+
     public static void onLoggingOut() {
         RiverHeadLakes.clearReceived();
         VanillaRiverFlow.clearClient();

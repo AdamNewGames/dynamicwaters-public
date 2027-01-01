@@ -85,6 +85,10 @@ public class HydrologyManager {
     public static void resetForServer() {
         worldLoading = true;
         MainRivers.loading(true);
+        forgetWorld();
+    }
+
+    public static void forgetWorld() {
         globalGenerator = null;
         globalRandomState = null;
         dummyAccessor = net.minecraft.world.level.LevelHeightAccessor.create(-64, 384);

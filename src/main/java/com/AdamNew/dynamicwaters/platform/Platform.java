@@ -57,10 +57,18 @@ public final class Platform {
 
     public static boolean isOwnPlayer(ServerPlayer player) {
         //? neoforge {
-        return player.connection.getConnection().isMemoryConnection();
+        final boolean memory = player.connection.getConnection().isMemoryConnection();
         //?} else {
-        /*return player.connection.connection.isMemoryConnection();
+        /*final boolean memory = player.connection.connection.isMemoryConnection();
         *///?}
+        if (!memory) return false;
+
+        final net.minecraft.server.MinecraftServer server = Compat.level(player).getServer();
+        //? if >=1.21.11 {
+        /*return server != null && server.isSingleplayerOwner(player.nameAndId());
+        *///?} else {
+        return server != null && server.isSingleplayerOwner(player.getGameProfile());
+        //?}
     }
 
     public static void sendToPlayer(ServerPlayer player, Payload payload) {

@@ -19,7 +19,7 @@ public final class FabricClientNetwork {
 	}
 
 	private static boolean ownServer(ClientPlayNetworking.Context context) {
-		return context.player().connection.getConnection().isMemoryConnection();
+		return VanillaFlowClientEvents.ownServer(context.player().connection.getConnection().isMemoryConnection());
 	}
 
 	public static void register() {
@@ -57,8 +57,8 @@ public final class FabricClientNetwork {
 	private static <T> void receive(ResourceLocation channel, Function<FriendlyByteBuf, T> read, BiConsumer<T, Boolean> handle) {
 		ClientPlayNetworking.registerGlobalReceiver(channel, (client, handler, buffer, sender) -> {
 			final T payload = read.apply(buffer);
-			final boolean ownServer = handler.getConnection().isMemoryConnection();
-			client.execute(() -> handle.accept(payload, ownServer));
+			final boolean memory = handler.getConnection().isMemoryConnection();
+			client.execute(() -> handle.accept(payload, VanillaFlowClientEvents.ownServer(memory)));
 		});
 	}
 

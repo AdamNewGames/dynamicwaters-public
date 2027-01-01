@@ -18,8 +18,7 @@ public class ModNetwork {
             return;
         }
         freshConnection = false;
-        HydrologyManager.clearCaches();
-        com.AdamNew.dynamicwaters.MainRivers.clearCaches();
+        HydrologyManager.forgetWorld();
         HydrologyManager.setSeed(payload.seed());
         HydrologyManager.setSeaLevel(payload.seaLevel());
         HydrologyManager.setRiverScale(scale);
@@ -38,7 +37,7 @@ public class ModNetwork {
 
     //? neoforge {
     private static boolean ownServer(net.neoforged.neoforge.network.handling.IPayloadContext context) {
-        return context.connection().isMemoryConnection();
+        return com.AdamNew.dynamicwaters.client.VanillaFlowClientEvents.ownServer(context.connection().isMemoryConnection());
     }
 
     public static void register(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) {
@@ -74,7 +73,7 @@ public class ModNetwork {
             new net.minecraft.resources.ResourceLocation("dynamicwaters", "main"), () -> "1", "1"::equals, "1"::equals);
 
     private static boolean ownServer(java.util.function.Supplier<net.minecraftforge.network.NetworkEvent.Context> context) {
-        return context.get().getNetworkManager().isMemoryConnection();
+        return com.AdamNew.dynamicwaters.client.VanillaFlowClientEvents.ownServer(context.get().getNetworkManager().isMemoryConnection());
     }
 
     private static <T extends Payload> void toClient(int id, Class<T> type, java.util.function.Function<net.minecraft.network.FriendlyByteBuf, T> read,

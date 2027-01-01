@@ -63,6 +63,11 @@ public final class NeoforgeClient {
         }
 
         @SubscribeEvent
+        public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
+            VanillaFlowClientEvents.onLoggingIn();
+        }
+
+        @SubscribeEvent
         public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
             VanillaFlowClientEvents.onLoggingOut();
             FlowZoneClient.onLoggingOut();

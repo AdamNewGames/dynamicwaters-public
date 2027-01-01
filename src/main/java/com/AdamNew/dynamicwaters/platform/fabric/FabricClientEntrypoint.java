@@ -26,6 +26,7 @@ public class FabricClientEntrypoint implements ClientModInitializer {
 		ParticleFactoryRegistry.getInstance().register(ModParticles.RIVER_MIST.get(), com.AdamNew.dynamicwaters.client.particle.RiverMistParticle.Provider::new);
 		FabricClientNetwork.register();
 
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> VanillaFlowClientEvents.onLoggingIn());
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			VanillaFlowClientEvents.onLoggingOut();
 			FlowZoneClient.onLoggingOut();
